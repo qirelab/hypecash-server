@@ -1,44 +1,42 @@
 hypecash-be/
 │
 ├── src/                   
-│   ├── app.module.ts     
+│   ├── app.module.ts      # Main application module
 │   │
-│   ├── modules/           # Модули приложения
-│   │   ├── auth/          # Модуль авторизации
-│   │   │   ├── auth.controller.ts  # Контроллер для авторизации
-│   │   │   ├── auth.service.ts     # Сервис авторизации
-│   │   │   ├── auth.module.ts      # Модуль авторизации
+│   ├── modules/           # Application modules
+│   │   ├── auth/          # Authentication module
+│   │   │   ├── auth.controller.ts  # Authentication controller
+│   │   │   ├── auth.service.ts     # Authentication service
+│   │   │   ├── auth.module.ts      # Authentication module definition
 │   │   │   ├── dto/                # Data Transfer Objects
-│   │   │   │   ├── login.dto.ts    # DTO для логина
-│   │   │   │   └── register.dto.ts # DTO для регистрации
-│   │   │   └── entities/           # Сущности, связанные с авторизацией
-│   │   │       └── auth.entity.ts  # Сущность для авторизации
+│   │   │   │   ├── login.dto.ts    # DTO for login
+│   │   │   │   └── register.dto.ts # DTO for registration
+│   │   │   └── entities/           # Entities related to authentication
+│   │   │       └── auth.entity.ts  # Authentication entity
 │   │   │
-│   │   │ ... # Другие сущности проекта
+│   │   │ ... # Other project modules
 │   │
-│   ├── common/            # Общие компоненты
-│   │   ├── decorators/    # Кастомные декораторы
-│   │   ├── filters/       # Глобальные фильтры ошибок
-│   │   ├── guards/        # Guard'ы для роутов
-│   │   └── interceptors/  # Перехватчики
+│   ├── common/            # Shared components
+│   │   ├── decorators/    # Custom decorators
+│   │   ├── filters/       # Global error filters
+│   │   ├── guards/        # Guards for routes
+│   │   └── interceptors/  # Interceptors
 │   │
-│   ├── config/                # Конфигурация приложения
-│   │   ├── app.config.ts      # Основная конфигурация приложения
-│   │   ├── auth.config.ts     # Конфигурация авторизации
-│   │   └── database.module.ts # DB модуль
+│   ├── config/                # Application configuration
+│   │   ├── app.config.ts      # Core application configuration
+│   │   ├── auth.config.ts     # Authentication configuration
+│   │   └── database.module.ts # Database module configuration
 │   │
-│   ├── utils/                    # Вспомогательные функции и утилиты
-│   │   └── selenium.service.ts   # Настройка selenium
+│   ├── utils/                    # Utility functions and helpers
+│   │   └── selenium.service.ts   # Selenium configuration
 │   │
-│   └── main.ts            # Точка входа в приложение
+│   └── main.ts            # Application entry point
 │
-├── test/                  # Тесты
-│   ├── e2e/               # End-to-end тесты
-│   └── unit/              # Unit-тесты
-├── .nvmrc                 # Указание версии Node.js
-├── .env                   # Переменные окружения
-├── .eslintrc.js           # Настройки ESLint
-├── .prettierrc            # Настройки Prettier
-├── nest-cli.json          # Конфигурация Nest CLI
-├── tsconfig.build.json    # Конфигурация TypeScript для сборки
-└── tsconfig.json          # Основная конфигурация TypeScript
+│
+├── .nvmrc                 # Node.js version specification
+├── .env                   # Environment variables
+├── .eslintrc.js           # ESLint configuration
+├── .prettierrc            # Prettier configuration
+├── nest-cli.json          # Nest CLI configuration
+├── tsconfig.build.json    # TypeScript build configuration
+└── tsconfig.json          # Primary TypeScript configuration
