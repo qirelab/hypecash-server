@@ -6,10 +6,10 @@ export class UserTask {
   id: ObjectId;
 
   @ObjectIdColumn()
-  userId: ObjectId; 
+  userId: ObjectId;
 
   @ObjectIdColumn()
-  taskId: ObjectId; 
+  taskId: ObjectId;
 
   @Column({ default: 'in-progress' })
   status: string;

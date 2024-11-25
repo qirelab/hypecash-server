@@ -6,10 +6,10 @@ export class Referral {
   id: ObjectId;
 
   @ObjectIdColumn()
-  referrerUserId: ObjectId; 
+  referrerUserId: ObjectId;
 
   @ObjectIdColumn()
-  referredUserId: ObjectId; 
+  referredUserId: ObjectId;
 
   @Column()
   rewardAmount: number;

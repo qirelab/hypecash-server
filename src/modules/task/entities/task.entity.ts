@@ -18,7 +18,7 @@ export class Task {
   taskType: string;
 
   @ObjectIdColumn()
-  taskProviderId: ObjectId; 
+  taskProviderId: ObjectId;
 
   @Column({ default: 'active' })
   status: string;

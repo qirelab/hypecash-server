@@ -15,10 +15,10 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
         useUnifiedTopology: true,
         useNewUrlParser: true,
         synchronize: true,
-        entities: [__dirname + '/**/*.entity{.ts,.js}'],
+        entities: [__dirname + '/../modules/**/*.entity{.ts,.js}'],
       }),
       inject: [ConfigService],
     }),
   ],
 })
-export class DatabaseModule { }
+export class DatabaseModule {}

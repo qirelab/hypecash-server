@@ -6,7 +6,7 @@ export class Reward {
   id: ObjectId;
 
   @ObjectIdColumn()
-  userId: ObjectId; 
+  userId: ObjectId;
 
   @ObjectIdColumn()
   taskId: ObjectId;

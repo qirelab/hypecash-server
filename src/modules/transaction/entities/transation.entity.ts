@@ -6,7 +6,7 @@ export class Transaction {
   id: ObjectId;
 
   @ObjectIdColumn()
-  userId: ObjectId; 
+  userId: ObjectId;
 
   @Column()
   amount: number;

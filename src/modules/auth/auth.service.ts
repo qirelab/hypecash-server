@@ -1,0 +1,92 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { DecodedIdToken } from 'firebase-admin/lib/auth';
+import { admin } from './firebase-admin.module';
+import { UserService } from 'src/modules/user/user.service';
+import { User } from 'src/modules/user/entities/user.entity';
+import { authContract } from 'src/api-contracts';
+import { TsRestException } from '@ts-rest/nest';
+
+@Injectable()
+export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
+  constructor(private readonly userService: UserService) {}
+
+  public async verifyAndUpsertUser(accessToken: string): Promise<{
+    decodedToken: DecodedIdToken;
+    userInfo: User;
+  }> {
+    const decodedToken = await admin.auth().verifyIdToken(accessToken);
+
+    let userInfo = await this.userService.findOne({ uid: decodedToken.uid });
+    console.log(decodedToken);
+    if (!userInfo) {
+      userInfo = await this.userService.create({
+        uid: decodedToken.uid, //the UID from Firebase
+        email: decodedToken.email,
+        name: decodedToken.name || 'DefaultName',
+        lastLogin: new Date(),
+      });
+    } else {
+      userInfo.lastLogin = new Date();
+      await this.userService.update(userInfo.uid, userInfo);
+    }
+
+    return {
+      decodedToken: decodedToken,
+      userInfo,
+    };
+  }
+
+  public async createSessionCookie(accessToken: string): Promise<{
+    sessionCookie: string;
+    expiresIn: number;
+  }> {
+    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
+    const sessionCookie = await admin.auth().createSessionCookie(accessToken, {
+      expiresIn,
+    });
+
+    return { sessionCookie, expiresIn };
+  }
+
+  public async getUserInfo(uid: string): Promise<User> {
+    const userInfo = await this.userService.findOne({ uid });
+
+    if (!userInfo) {
+      throw new TsRestException(authContract.me, {
+        body: {
+          message: 'User not found',
+        },
+        status: 404,
+      });
+    }
+
+    return userInfo;
+  }
+
+  public async revokeToken(sessionCookie: string): Promise<void> {
+    try {
+      const decodedClaims = await admin
+        .auth()
+        .verifySessionCookie(sessionCookie, true);
+      await admin.auth().revokeRefreshTokens(decodedClaims.sub);
+    } catch (error) {
+      if (error instanceof Error) {
+        throw new TsRestException(authContract.logout, {
+          body: {
+            message: "You're not authorized to access this resource",
+          },
+          status: HttpStatus.UNAUTHORIZED,
+        });
+      }
+      this.logger.error(`Error revoking token: ${error}`);
+      throw new TsRestException(authContract.logout, {
+        body: {
+          message: 'Error revoking token',
+        },
+        status: 500,
+      });
+    }
+  }
+}

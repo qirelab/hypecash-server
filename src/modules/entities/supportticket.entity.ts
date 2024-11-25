@@ -6,7 +6,7 @@ export class SupportTicket {
   id: ObjectId;
 
   @ObjectIdColumn()
-  userId: ObjectId; 
+  userId: ObjectId;
 
   @Column()
   subject: string;
