@@ -35,4 +35,13 @@ stages:
           replaceExistingArchive: true
     - upload: $(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip
       artifact: drop
-
+- stage: Deploy
+  jobs:
+  - job: Deploy
+    steps:
+    - task: AzureWebApp@1
+      inputs:
+        azureSubscription: 'weband-dev'
+        appType: 'webAppLinux'
+        appName: 'server-hypecash-dev'
+        package: '$(Pipeline.Workspace))/drop/$(Build.BuildId).zip'
