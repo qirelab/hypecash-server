@@ -44,4 +44,4 @@ stages:
         azureSubscription: 'weband-dev'
         appType: 'webAppLinux'
         appName: 'server-hypecash-dev'
-        package: '$(Pipeline.Workspace))/drop/$(Build.BuildId).zip'
+        package: '$(Pipeline.Workspace)/drop/$(Build.BuildId).zip'
