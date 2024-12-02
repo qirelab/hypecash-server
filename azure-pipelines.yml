@@ -39,6 +39,12 @@ stages:
   jobs:
   - job: Deploy
     steps:
+    - task: DownloadPipelineArtifact@2
+      inputs:
+        buildType: 'current'
+        artifactName: 'drop'
+        targetPath: '$(Pipeline.Workspace)/drop'
+      displayName: 'Download Artifact'
     - task: AzureWebApp@1
       inputs:
         azureSubscription: 'weband-dev'
