@@ -6,12 +6,10 @@ import * as cookieParser from 'cookie-parser';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(cookieParser());
-  if (process.env.NODE_ENV === 'development') {
-    app.enableCors({
-      origin: process.env.CLIENT_URI,
-      credentials: true,
-    });
-  }
+  app.enableCors({
+    origin: process.env.CLIENT_URI,
+    credentials: true,
+  });
 
   await app.listen(process.env.PORT ?? 4000);
 }
