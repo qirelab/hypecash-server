@@ -51,8 +51,7 @@ export class AuthService {
   }
 
   public async getUserInfo(uid: string): Promise<User> {
-    const userInfo = await this.userService.findOne({ uid });
-
+    const userInfo = await this.userService.findOne({uid});
     if (!userInfo) {
       throw new TsRestException(authContract.me, {
         body: {

@@ -10,9 +10,9 @@ export class UserService {
     private readonly userRepository: Repository<User>,
   ) {}
 
-  async findOne(conditions: { uid: string }): Promise<User | undefined> {
+  async findOne(condition: { uid: string }): Promise<User | undefined> {
     return await this.userRepository.findOne({
-      where: conditions,
+      where: { uid: condition.uid },
     });
   }
 

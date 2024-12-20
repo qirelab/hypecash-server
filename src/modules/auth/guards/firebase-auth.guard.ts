@@ -4,7 +4,7 @@ import { admin } from '../firebase-admin.module';
 
 export type ReqWithUser = Request & {
   user: {
-    id: string;
+    uid: string;
     email: string;
   };
   token: string;
@@ -26,7 +26,7 @@ export class FirebaseAuthGuard implements CanActivate {
 
       request.user = {
         email: decodedClaims.email,
-        id: decodedClaims.id,
+        uid: decodedClaims.uid,
       };
 
       return true;

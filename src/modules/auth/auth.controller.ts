@@ -69,7 +69,7 @@ export class AuthController {
       try {
         return {
           status: HttpStatus.OK,
-          body: await this.authService.getUserInfo(req.user.id),
+          body: await this.authService.getUserInfo(req.user.uid),
         };
       } catch (error) {
         if (error instanceof TsRestException) throw error;
