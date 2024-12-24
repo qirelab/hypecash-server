@@ -1,10 +1,19 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Offer } from './entities/offer.entity';
 import { Repository } from 'typeorm';
-import { ServerDescription } from 'mongodb';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { FindAllParams } from './dtos/FindAllParams.dto';
+
+interface FilterOption {
+  $and?: { $or: Partial<Offer>[] }[];
+  $or?: { name: { $regex: RegExp } }[];
+  type?: string;
+}
+
+interface SortOption {
+  price?: 1 | -1;
+}
 
 @Injectable()
 export class OfferService {
@@ -26,11 +35,10 @@ export class OfferService {
     return await this.offerRepository.save(offer);
   }
 
-  async findAll(params: FindAllParams): Promise<Offer[]> {
-    const { offset, limit, type, platform, search, sort } = params;
-    const filters: any = {};
+  async findAll({ offset, limit, type, platform, search, sort }: FindAllParams): Promise<Offer[]> {
+    const filters: FilterOption = {};
     if (type) {
-      filters.type = type; 
+      filters.type = type;
     }
     if (platform) {
       const platforms = platform.split(',');
@@ -60,7 +68,7 @@ export class OfferService {
         { name: { $regex: new RegExp(search, 'i') } },
       ];
     }
-    let sortOption: any = {};
+    let sortOption: SortOption = {};
     if (sort) {
       switch (sort) {
         case 'lowest':
@@ -68,6 +76,8 @@ export class OfferService {
           break;
         case 'highest':
           sortOption = { price: -1 };
+          break;
+        default:
           break;
       }
     }
@@ -83,7 +93,7 @@ export class OfferService {
   @Cron(CronExpression.EVERY_4_HOURS)
   async fetchAndSaveOffersFromBitlabsAPI(): Promise<void> {
     try {
-      const url = `${process.env.BITLABS_URL}?limit=200&skip=0`;
+      const url = `${process.env.BITLABS_URL}`;
       const options = {
         method: 'GET',
         headers: {
@@ -106,13 +116,13 @@ export class OfferService {
       }) => ({
         gameId: parseInt(id) || 0,
         name: anchor,
-        price: events.reduce((total, event) => total + Number(event.points || 0), 0),
+        price: events.reduce((total, { points = 0 }) => total + Number(points), 0),
         image: icon,
         description: description,
         isAndroid: operating_systems.some(({ name }) => name === "android"),
         isIos: operating_systems.some(({ name }) => name === "ios"),
         isDesktop: platforms.some(({ name }) => name === "desktop"),
-        type: is_game ? 'Game' : 'Other',
+        type: is_game ? 'game' : 'other',
         gameUrl: click_url,
       }));
       for (const offerData of transformedOffers) {

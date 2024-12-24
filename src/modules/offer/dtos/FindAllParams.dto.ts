@@ -16,7 +16,7 @@ export class FindAllParams {
 
   @IsOptional()
   @IsString()
-  @IsIn(['Game', 'Other'])
+  @IsIn(['game', 'other'])
   type?: string;
 
   @IsOptional()
