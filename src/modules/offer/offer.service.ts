@@ -1,9 +1,19 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Offer } from './entities/offer.entity';
 import { Repository } from 'typeorm';
-import { ServerDescription } from 'mongodb';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { FindAllParams } from './dtos/FindAllParams.dto';
+
+interface FilterOption {
+  $and?: { $or: Partial<Offer>[] }[];
+  $or?: { name: { $regex: RegExp } }[];
+  type?: string;
+}
+
+interface SortOption {
+  price?: 1 | -1;
+}
 
 @Injectable()
 export class OfferService {
@@ -25,14 +35,65 @@ export class OfferService {
     return await this.offerRepository.save(offer);
   }
 
-  async findAll(): Promise<Offer[]> {
-    return await this.offerRepository.find();
+  async findAll({ offset, limit, type, platform, search, sort }: FindAllParams): Promise<Offer[]> {
+    const filters: FilterOption = {};
+    if (type) {
+      filters.type = type;
+    }
+    if (platform) {
+      const platforms = platform.split(',');
+      const platformFilters = [];
+      platforms.forEach((plat) => {
+        switch (plat) {
+          case 'android':
+            platformFilters.push({ isAndroid: true });
+            break;
+          case 'ios':
+            platformFilters.push({ isIos: true });
+            break;
+          case 'desktop':
+            platformFilters.push({ isDesktop: true });
+            break;
+          default:
+            break;
+        }
+      });
+      if (platformFilters.length > 0) {
+        filters.$and = filters.$and || [];
+        filters.$and.push({ $or: platformFilters });
+      }
+    }
+    if (search) {
+      filters.$or = [
+        { name: { $regex: new RegExp(search, 'i') } },
+      ];
+    }
+    let sortOption: SortOption = {};
+    if (sort) {
+      switch (sort) {
+        case 'lowest':
+          sortOption = { price: 1 };
+          break;
+        case 'highest':
+          sortOption = { price: -1 };
+          break;
+        default:
+          break;
+      }
+    }
+    const offers = await this.offerRepository.find({
+      where: filters,
+      skip: offset,
+      take: limit,
+      order: sortOption,
+    });
+    return offers;
   }
 
-  @Cron(CronExpression.EVERY_30_SECONDS)
+  @Cron(CronExpression.EVERY_4_HOURS)
   async fetchAndSaveOffersFromBitlabsAPI(): Promise<void> {
     try {
-      const url = `${process.env.BITLABS_URL}?limit=200&skip=0`;
+      const url = `${process.env.BITLABS_URL}`;
       const options = {
         method: 'GET',
         headers: {
@@ -46,7 +107,7 @@ export class OfferService {
       const transformedOffers = offers.map(({
         id,
         anchor,
-        total_points,
+        events,
         icon,
         description,
         device_targeting: { operating_systems, platforms },
@@ -55,13 +116,13 @@ export class OfferService {
       }) => ({
         gameId: parseInt(id) || 0,
         name: anchor,
-        price: parseInt(total_points) || 0,
+        price: events.reduce((total, { points = 0 }) => total + Number(points), 0),
         image: icon,
         description: description,
         isAndroid: operating_systems.some(({ name }) => name === "android"),
         isIos: operating_systems.some(({ name }) => name === "ios"),
         isDesktop: platforms.some(({ name }) => name === "desktop"),
-        type: is_game ? 'Game' : 'Other',
+        type: is_game ? 'game' : 'other',
         gameUrl: click_url,
       }));
       for (const offerData of transformedOffers) {
