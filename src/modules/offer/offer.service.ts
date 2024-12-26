@@ -36,9 +36,7 @@ export class OfferService {
   }
 
   async findAll({ offset, limit, type, platform, search, sort }: FindAllParams): Promise<{
-    total: number;
-    offset: number;
-    limit: number;
+    meta: { total: number; offset: number; limit: number };
     offers: Offer[];
   }> {
     const filters: FilterOption = {};
@@ -93,9 +91,11 @@ export class OfferService {
       order: sortOption,
     });
     return {
-      total,
-      offset,
-      limit,
+      meta: {
+        total,
+        offset,
+        limit,
+      },
       offers,
     };
   }
