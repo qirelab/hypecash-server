@@ -35,7 +35,12 @@ export class OfferService {
     return await this.offerRepository.save(offer);
   }
 
-  async findAll({ offset, limit, type, platform, search, sort }: FindAllParams): Promise<Offer[]> {
+  async findAll({ offset, limit, type, platform, search, sort }: FindAllParams): Promise<{
+    total: number;
+    offset: number;
+    limit: number;
+    offers: Offer[];
+  }> {
     const filters: FilterOption = {};
     if (type) {
       filters.type = type;
@@ -81,13 +86,18 @@ export class OfferService {
           break;
       }
     }
-    const offers = await this.offerRepository.find({
+    const [offers, total] = await this.offerRepository.findAndCount({
       where: filters,
       skip: offset,
       take: limit,
       order: sortOption,
     });
-    return offers;
+    return {
+      total,
+      offset,
+      limit,
+      offers,
+    };
   }
 
   @Cron(CronExpression.EVERY_4_HOURS)
