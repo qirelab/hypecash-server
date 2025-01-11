@@ -10,7 +10,7 @@ import { AuthService } from './auth.service';
 import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { authContract } from 'src/api-contracts';
 import { FirebaseAuthGuard, ReqWithUser } from './guards/firebase-auth.guard';
-import { type Response } from 'express';
+import { type Response, type Request } from 'express';
 
 @Controller()
 export class AuthController {
@@ -19,13 +19,14 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @TsRestHandler(authContract.login)
-  public async login(@Res({ passthrough: true }) res: Response) {
+  public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
     return tsRestHandler(authContract.login, async ({ headers }) => {
       const accessToken = headers.authorization.replace('Bearer ', '');
 
       try {
+        const ip = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
         const { userInfo } =
-          await this.authService.verifyAndUpsertUser(accessToken);
+          await this.authService.verifyAndUpsertUser(accessToken, ip);
         const { sessionCookie, expiresIn } =
           await this.authService.createSessionCookie(accessToken);
 
@@ -69,7 +70,20 @@ export class AuthController {
       try {
         return {
           status: HttpStatus.OK,
-          body: await this.authService.getUserInfo(req.user.uid),
+          body: {
+            private: {
+              ...await this.authService.getUserInfo(req.user.uid),
+            },
+            statistic: {
+              earnings: {
+                earning: 0,
+                referral: 0,
+                last30days: 0,
+              },
+              countUserReffer: 0,
+              countCompletedOffers: 0,
+            },
+          },
         };
       } catch (error) {
         if (error instanceof TsRestException) throw error;
