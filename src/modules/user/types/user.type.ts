@@ -1,15 +1,3 @@
-interface UserPrivate {
-  uid: string;
-  name: string;
-  avatarUrl?: string;
-  email: string;
-  createdAt: Date;
-  prevLoginAt: Date;
-  private: boolean;
-  signUpCountryCode: string;
-  referralLink: string;
-}
-
 interface UserStatistic {
   earnings: {
     earning: number;
@@ -21,6 +9,14 @@ interface UserStatistic {
 }
 
 export interface User {
-  private: UserPrivate;
+  uid: string;
+  name: string;
+  avatarUrl?: string;
+  email: string;
+  createdAt: Date;
+  prevLoginAt: Date;
+  private: boolean;
+  signUpCountryCode: string;
+  referralLink: string;
   statistic: UserStatistic;
 }

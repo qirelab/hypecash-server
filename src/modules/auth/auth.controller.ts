@@ -16,7 +16,7 @@ import { type Response, type Request } from 'express';
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
 
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
   @TsRestHandler(authContract.login)
   public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
@@ -71,9 +71,7 @@ export class AuthController {
         return {
           status: HttpStatus.OK,
           body: {
-            private: {
-              ...await this.authService.getUserInfo(req.user.uid),
-            },
+            ...await this.authService.getUserInfo(req.user.uid),
             statistic: {
               earnings: {
                 earning: 0,
