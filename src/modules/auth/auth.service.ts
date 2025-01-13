@@ -5,30 +5,36 @@ import { UserService } from 'src/modules/user/user.service';
 import { User } from 'src/modules/user/entities/user.entity';
 import { authContract } from 'src/api-contracts';
 import { TsRestException } from '@ts-rest/nest';
+import * as geoip from 'geoip-lite';
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly userService: UserService) { }
 
-  public async verifyAndUpsertUser(accessToken: string): Promise<{
+  public async verifyAndUpsertUser(accessToken: string, ip: string | string[]): Promise<{
     decodedToken: DecodedIdToken;
     userInfo: User;
   }> {
     const decodedToken = await admin.auth().verifyIdToken(accessToken);
-
+    const { country } = geoip.lookup('37.45.249.230');
     let userInfo = await this.userService.findOne({ uid: decodedToken.uid });
     console.log(decodedToken);
     if (!userInfo) {
       userInfo = await this.userService.create({
-        uid: decodedToken.uid, //the UID from Firebase
+        uid: decodedToken.uid,
         email: decodedToken.email,
-        name: decodedToken.name || 'DefaultName',
-        lastLogin: new Date(),
+        name: decodedToken.name || decodedToken.email.split('@')[0],
+        prevLoginAt: new Date(),
+        avatarUrl: decodedToken.picture,
+        createdAt: new Date(),
+        signUpCountryCode: country,
+        referralLink: `${process.env.REFERALL_URI}${decodedToken.uid}`,
+        private: false,
       });
     } else {
-      userInfo.lastLogin = new Date();
+      userInfo.prevLoginAt = new Date();
       await this.userService.update(userInfo.uid, userInfo);
     }
 
@@ -51,7 +57,7 @@ export class AuthService {
   }
 
   public async getUserInfo(uid: string): Promise<User> {
-    const userInfo = await this.userService.findOne({uid});
+    const userInfo = await this.userService.findOne({ uid });
     if (!userInfo) {
       throw new TsRestException(authContract.me, {
         body: {

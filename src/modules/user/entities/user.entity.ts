@@ -13,20 +13,23 @@ export class User {
   name: string;
 
   @Column()
+  avatarUrl: string;
+
+  @Column()
   email: string;
 
   @Column({ default: new Date() })
-  registrationDate: Date;
-
-  @Column({ default: 0 })
-  balance: number;
+  createdAt: Date;
 
   @Column({ nullable: true })
-  lastLogin: Date;
+  prevLoginAt: Date;
 
-  @Column({ nullable: true })
-  referralCode: string;
+  @Column({ default: false })
+  private: boolean;
 
-  @Column({ default: true })
-  isActive: boolean;
+  @Column()
+  signUpCountryCode: string;
+
+  @Column()
+  referralLink: string;
 }
