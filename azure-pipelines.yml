@@ -6,6 +6,13 @@
 trigger:
 - develop
 
+variables:
+  - group: Heroku
+  - name: HEROKU_REPO_URL
+    value:  "https://git.heroku.com/staging-hypecash-api.git"
+  - name: HEROKU_PROJECT
+    value:  "staging-hypecash-api"
+
 pool:
   vmImage: ubuntu-latest
 stages:
@@ -19,7 +26,6 @@ stages:
       inputs:
         versionSpec: '20.x'
       displayName: 'Install Node.js'
-
     - script: |
         npm install
         npm run lint
@@ -35,19 +41,57 @@ stages:
           replaceExistingArchive: true
     - upload: $(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip
       artifact: drop
+
 - stage: Deploy
   jobs:
   - job: Deploy
     steps:
-    - task: DownloadPipelineArtifact@2
+    - task: UsePythonVersion@0
       inputs:
-        buildType: 'current'
-        artifactName: 'drop'
-        targetPath: '$(Pipeline.Workspace)/drop'
-      displayName: 'Download Artifact'
-    - task: AzureWebApp@1
-      inputs:
-        azureSubscription: 'weband-dev'
-        appType: 'webAppLinux'
-        appName: 'server-hypecash-dev'
-        package: '$(Pipeline.Workspace)/drop/$(Build.BuildId).zip'
+        versionSpec: '3.x'
+        addToPath: true
+      displayName: 'Set up Python (для Heroku CLI)'
+    - script: |
+        curl https://cli-assets.heroku.com/install.sh | sh
+        heroku --version
+      displayName: 'Install Heroku CLI'
+    - checkout: self
+    - script: |
+        git clone https://$(System.AccessToken)@dev.azure.com/webandteam/HypeCash/_git/hypecash-server ./azure-repo
+        cd azure-repo
+        git checkout $(Build.SourceBranchName)
+      env:
+        System.AccessToken: $(System.AccessToken)
+    - script: |
+        # Log in to Heroku container registry
+        echo '''
+        machine api.heroku.com
+          login webandteam@gmail.com
+          password $(HEROKU_API_KEY)
+        machine git.heroku.com
+          login webandteam@gmail.com
+          password $(HEROKU_API_KEY)
+        ''' > ~/.netrc
+        heroku git:clone -a $(HEROKU_PROJECT) 
+      displayName: 'Clone Heroku repo'
+      env:
+        HEROKU_REPO_URL: $(HEROKU_REPO_URL)
+        HEROKU_API_KEY: $(HEROKU_API_KEY)
+    - script: |
+        cd $(System.DefaultWorkingDirectory)/$(HEROKU_PROJECT)
+        rm -rf ./*
+      displayName: 'Cleaning Heroku folder'
+    - script: |
+        cp -R $(System.DefaultWorkingDirectory)/azure-repo/* $(System.DefaultWorkingDirectory)/$(HEROKU_PROJECT)/
+      displayName: 'Copying files from Azure repo to Heroku folder'
+    - script: |
+        cd $(System.DefaultWorkingDirectory)/$(HEROKU_PROJECT)
+        git config user.email "azure_devops@weband.com"
+        git config user.name "Azure DevOps"
+        git add .
+        git commit -m "Syncing from Azure DevOps pipeline"
+        git push $HEROKU_REPO_URL main --force
+      displayName: 'Pushing to Heroku'
+      env:
+        HEROKU_REPO_URL: $(HEROKU_REPO_URL)
+        HEROKU_API_KEY: $(HEROKU_API_KEY)
