@@ -1,8 +1,8 @@
-import { Controller, Get, Body, Delete, Patch, Param, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, Body, Delete, Patch, Param, Res, UseGuards, Req, ForbiddenException } from '@nestjs/common';
 import { type Response } from 'express';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
-import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
+import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
 
 @Controller('users')
 export class UserController {
@@ -14,18 +14,16 @@ export class UserController {
 
   @Patch(':id')
   @UseGuards(FirebaseAuthGuard)
-  async updateUser(@Param('id') id: string, @Body() userData: Partial<User>): Promise<User> {
+  async updateUser(@Req() req: ReqWithUser, @Param('id') id: string, @Body() userData: Partial<User>): Promise<User> {
+    if (req.user.uid !== id) throw new ForbiddenException();
     return await this.userService.update(id, userData);
   }
 
   @Delete(':id')
   @UseGuards(FirebaseAuthGuard)
-  async deleteUser(@Param('id') id: string, @Res() res: Response): Promise<void> {
-    try {
-      const deletedUser = await this.userService.delete(id);
-      res.clearCookie('session').status(200).json(deletedUser);
-    } catch (error) {
-      res.status(error.status || 500).json({ message: error.message });
-    }
+  async deleteUser(@Req() req: ReqWithUser, @Param('id') id: string, @Res() res: Response): Promise<void> {
+    if (req.user.uid !== id) throw new ForbiddenException();
+    const deletedUser = await this.userService.delete(id);
+    res.clearCookie('session').status(200).json(deletedUser);
   }
 }
