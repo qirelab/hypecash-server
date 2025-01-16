@@ -34,8 +34,7 @@ export class AuthService {
         private: false,
       });
     } else {
-      userInfo.prevLoginAt = new Date();
-      await this.userService.update(userInfo.uid, userInfo);
+      await this.userService.update(userInfo.uid, { prevLoginAt: new Date() });
     }
 
     return {

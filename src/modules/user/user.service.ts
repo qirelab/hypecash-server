@@ -1,14 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
+import { admin } from '../auth/firebase-admin.module';
 
 @Injectable()
 export class UserService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
-  ) {}
+  ) { }
 
   async findOne(condition: { uid: string }): Promise<User | undefined> {
     return await this.userRepository.findOne({
@@ -26,13 +27,24 @@ export class UserService {
   }
 
   async update(uid: string, updateData: Partial<User>): Promise<User> {
-    const user = await this.findOne({ uid });
-    if (!user) {
-      throw new Error('User not found');
+    const existingUser = await this.userRepository.findOneBy({ uid });
+    if (!existingUser) {
+      throw new NotFoundException(`User with uid ${uid} not found`);
     }
+    await admin.auth().updateUser(uid, {
+      ...updateData
+    });
+    Object.assign(existingUser, updateData);
+    return await this.userRepository.save(existingUser);
+  }
 
-    Object.assign(user, updateData);
-
-    return await this.userRepository.save(user);
+  async delete(uid: string): Promise<User> {
+    const existingUser = await this.userRepository.findOneBy({ uid });
+    if (!existingUser) {
+      throw new NotFoundException(`User with uid ${uid} not found`);
+    }
+    await admin.auth().deleteUser(uid);
+    await this.userRepository.remove(existingUser);
+    return existingUser;
   }
 }
