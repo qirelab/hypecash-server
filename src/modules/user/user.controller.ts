@@ -1,7 +1,7 @@
 import { Controller, Get, Body, Delete, Patch, Param, Res, UseGuards } from '@nestjs/common';
+import { type Response } from 'express';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
-import { type Response } from 'express';
 import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
 
 @Controller('users')
