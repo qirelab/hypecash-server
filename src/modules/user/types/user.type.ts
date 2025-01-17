@@ -19,4 +19,5 @@ export interface User {
   signUpCountryCode: string;
   referralLink: string;
   statistic: UserStatistic;
+  emailVerified: boolean;
 }
