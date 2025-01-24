@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Verification</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f4f4;
+      margin: 0;
+      padding: 0;
+    }
+
+    table {
+      border-spacing: 0;
+      border-collapse: collapse;
+      width: 100%;
+    }
+
+    .email-container {
+      max-width: 600px;
+      margin: 20px auto;
+      background-color: #ffffff;
+      border: 1px solid #dddddd;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .header {
+      background-color: #070C16;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .header img {
+      max-width: 200px;
+    }
+
+    .content {
+      padding: 18px;
+      text-align: center;
+      font-size: 16px;
+    }
+
+    .content h1 {
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .content p {
+      margin: 22px 0 0 0;
+      font-size: 16px;
+    }
+
+    .button-container {
+      text-align: center;
+      padding: 10px 0;
+    }
+
+    .link-container {
+      text-align: center;
+      padding: 18px 0;
+      border-bottom: 1px solid #000;
+    }
+
+    .button {
+      display: inline-block;
+      padding: 12px 18px;
+      background-color: #91FF4D;
+      color: #000;
+      font-weight: bold;
+      text-decoration: none;
+      font-size: 14px;
+      border-radius: 6px;
+    }
+
+    .footer {
+      background-color: #f9f9f9;
+      text-align: center;
+      padding: 15px;
+      font-size: 12px;
+      color: #777777;
+    }
+
+    .footer p {
+      margin: 5px 0;
+    }
+
+    /* Styles for the review section */
+    .reviews {
+      padding: 10px 50px;
+      font-size: 14px;
+      color: #000;
+    }
+
+    .reviews table {
+      width: 100%;
+      border-spacing: 0;
+    }
+
+    .reviews td {
+      text-align: center;
+    }
+
+    .stars {
+      width: 100px;
+    }
+
+    .trustpilot {
+      width: 80px;
+    }
+  </style>
+</head>
+
+<body>
+  <table class="email-container" align="center">
+    <tr>
+      <td class="header">
+        <img src="https://res.cloudinary.com/dgugjupdo/image/upload/v1737629085/logo_k3gf3k.png">
+      </td>
+    </tr>
+    <tr>
+      <td class="content">
+        <h1>Welcome to HypeCash! 💸</h1>
+        <p>Verify your email now by clicking the button below:</p>
+      </td>
+    </tr>
+    <tr>
+      <td class="button-container">
+        <a href="{{verificationLink}}" class="button">VERIFY YOUR EMAIL</a>
+      </td>
+    </tr>
+    <tr>
+      <td class="link-container">
+        <p>
+          <strong>Can't see the button?</strong> Simply click or copy the link below in your browser:<br>
+          <a href="{{verificationLink}}">
+            {{verificationLink}}
+          </a>
+        </p>
+      </td>
+    </tr>
+    <tr>
+      <td class="reviews" colspan="4">
+        <table>
+          <tr>
+            <td style="font-size: 14px; color: #000000;">
+              <strong>Excellent</strong>
+            </td>
+            <td>
+              <img src="https://res.cloudinary.com/dgugjupdo/image/upload/v1737629264/stars_omgcqp.png" width="100"
+                alt="Stars">
+            </td>
+            <td style="font-size: 14px; color: #000000;">
+              <strong>based on 158,222 reviews</strong>
+            </td>
+            <td>
+              <img src="https://res.cloudinary.com/dgugjupdo/image/upload/v1737629268/trustpilot_ncyrgi.png" width="80"
+                alt="Trustpilot">
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td class="footer">
+        <p>© 2020 - 2024 Hypecash. All rights reserved.</p>
+        <p>
+          Unsubscribe - Unsubscribe Preferences
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+
+</html>

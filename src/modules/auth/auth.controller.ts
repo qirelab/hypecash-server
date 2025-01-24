@@ -11,6 +11,7 @@ import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { authContract } from 'src/api-contracts';
 import { FirebaseAuthGuard, ReqWithUser } from './guards/firebase-auth.guard';
 import { type Response, type Request } from 'express';
+import { admin } from './firebase-admin.module';
 
 @Controller()
 export class AuthController {
@@ -66,12 +67,14 @@ export class AuthController {
   @TsRestHandler(authContract.me)
   @UseGuards(FirebaseAuthGuard)
   public async me(@Req() req: ReqWithUser) {
+    const { emailVerified } = await admin.auth().getUser(req.user.uid);
     return tsRestHandler(authContract.me, async () => {
       try {
         return {
           status: HttpStatus.OK,
           body: {
             ...await this.authService.getUserInfo(req.user.uid),
+            emailVerified,
             statistic: {
               earnings: {
                 earning: 0,

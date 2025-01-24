@@ -7,6 +7,8 @@ import { UserModule } from './modules/user/user.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { Offer } from './modules/offer/entities/offer.entity';
 import { OfferModule } from './modules/offer/offer.module';
+import { MailerModule } from '@nestjs-modules/mailer';
+import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
 
 @Module({
   imports: [
@@ -15,7 +17,26 @@ import { OfferModule } from './modules/offer/offer.module';
     UserModule,
     AuthModule,
     OfferModule,
+    MailerModule.forRoot({
+      transport: {
+        service: 'gmail',
+        auth: {
+          user: process.env.GMAIL_USER,
+          pass: process.env.GMAIL_PASSWORD,
+        },
+      },
+      defaults: {
+        from: '"HypeCash" <no-reply@hypecash.com>',
+      },
+      template: {
+        dir: __dirname + '/templates',
+        adapter: new HandlebarsAdapter(),
+        options: {
+          strict: true,
+        },
+      },
+    }),
   ],
   providers: [SeleniumService],
 })
-export class AppModule {}
+export class AppModule { }
