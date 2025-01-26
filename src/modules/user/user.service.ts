@@ -32,7 +32,7 @@ export class UserService {
       throw new NotFoundException(`User with uid ${uid} not found`);
     }
     await admin.auth().updateUser(uid, {
-      ...updateData
+      ...updateData,
     });
     Object.assign(existingUser, updateData);
     return await this.userRepository.save(existingUser);
