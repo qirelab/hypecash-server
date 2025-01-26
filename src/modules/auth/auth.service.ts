@@ -97,7 +97,7 @@ export class AuthService {
 
   async generateEmailVerificationLink(email: string): Promise<string> {
     const actionCodeSettings = {
-      url: process.env.CLIENT_URI + 'profile?emailverified=true',
+      url: process.env.VERIFICATION_LINK_URL,
     };
     return await admin.auth().generateEmailVerificationLink(email, actionCodeSettings);
   }
