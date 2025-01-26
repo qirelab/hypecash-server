@@ -11,6 +11,7 @@ import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { authContract } from 'src/api-contracts';
 import { FirebaseAuthGuard, ReqWithUser } from './guards/firebase-auth.guard';
 import { type Response, type Request } from 'express';
+import { admin } from './firebase-admin.module';
 
 @Controller()
 export class AuthController {
@@ -29,7 +30,7 @@ export class AuthController {
           await this.authService.verifyAndUpsertUser(accessToken, ip);
         const { sessionCookie, expiresIn } =
           await this.authService.createSessionCookie(accessToken);
-
+        const { emailVerified } = await admin.auth().getUser(userInfo.uid);
         res.cookie('session', sessionCookie, {
           maxAge: expiresIn,
           httpOnly: true,
@@ -39,7 +40,19 @@ export class AuthController {
 
         return {
           status: HttpStatus.OK,
-          body: userInfo,
+          body: {
+            ...userInfo,
+            emailVerified,
+            statistic: {
+              earnings: {
+                earning: 0,
+                referral: 0,
+                last30days: 0,
+              },
+              countUserReffer: 0,
+              countCompletedOffers: 0,
+            },
+          },
         };
       } catch (error) {
         if (error instanceof Error) {
@@ -66,12 +79,14 @@ export class AuthController {
   @TsRestHandler(authContract.me)
   @UseGuards(FirebaseAuthGuard)
   public async me(@Req() req: ReqWithUser) {
+    const { emailVerified } = await admin.auth().getUser(req.user.uid);
     return tsRestHandler(authContract.me, async () => {
       try {
         return {
           status: HttpStatus.OK,
           body: {
             ...await this.authService.getUserInfo(req.user.uid),
+            emailVerified,
             statistic: {
               earnings: {
                 earning: 0,
