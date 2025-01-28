@@ -23,12 +23,12 @@ export class UserController {
     return await this.userService.create(userData);
   }
 
-  @Post('send-verification')
+  @Get('send-verification')
   @UseGuards(FirebaseAuthGuard)
   async sendVerification(@Req() req: ReqWithUser) {
     const { user: { email } } = req;
     const verificationLink = await this.authService.generateEmailVerificationLink(email);
     await this.emailService.sendVerificationEmail(email, verificationLink);
-    return { message: 'Verification email sent!' };
+    return { message: 'Verification email sent' };
   }
 }
