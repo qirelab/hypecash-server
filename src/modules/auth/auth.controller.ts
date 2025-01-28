@@ -30,7 +30,7 @@ export class AuthController {
           await this.authService.verifyAndUpsertUser(accessToken, ip);
         const { sessionCookie, expiresIn } =
           await this.authService.createSessionCookie(accessToken);
-
+        const { emailVerified } = await admin.auth().getUser(userInfo.uid);
         res.cookie('session', sessionCookie, {
           maxAge: expiresIn,
           httpOnly: true,
@@ -40,7 +40,19 @@ export class AuthController {
 
         return {
           status: HttpStatus.OK,
-          body: userInfo,
+          body: {
+            ...userInfo,
+            emailVerified,
+            statistic: {
+              earnings: {
+                earning: 0,
+                referral: 0,
+                last30days: 0,
+              },
+              countUserReffer: 0,
+              countCompletedOffers: 0,
+            },
+          },
         };
       } catch (error) {
         if (error instanceof Error) {
