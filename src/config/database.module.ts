@@ -11,7 +11,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
         type: 'mongodb',
         url: configService.get<string>('MONGODB_URL'),
         database: configService.get<string>('MONGODB_DB'),
-        ssl: false,
+        ssl: true,
         useUnifiedTopology: true,
         useNewUrlParser: true,
         synchronize: true,
