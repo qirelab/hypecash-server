@@ -9,7 +9,7 @@ export class UserService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
-  ) { }
+  ) {}
 
   async findOne(condition: { uid: string }): Promise<User | undefined> {
     return await this.userRepository.findOne({

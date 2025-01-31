@@ -8,10 +8,7 @@ export class SeleniumService {
   private driver: WebDriver;
 
   async init() {
-    this.driver = await new Builder()
-      .forBrowser('chrome')
-      .setChromeOptions(new chrome.Options().headless())
-      .build();
+    this.driver = await new Builder().forBrowser('chrome').setChromeOptions(new chrome.Options().headless()).build();
   }
 
   async openUrl(url: string) {

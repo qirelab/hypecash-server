@@ -5,14 +5,11 @@ import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
 
 @Controller('offers')
 export class OfferController {
-  constructor(private readonly offerService: OfferService) { }
+  constructor(private readonly offerService: OfferService) {}
 
   @Get()
   @UseGuards(FirebaseAuthGuard)
-  async getOffers(
-    @Query(new ValidationPipe({ transform: true })) query: FindAllParams,
-  ) {
+  async getOffers(@Query(new ValidationPipe({ transform: true })) query: FindAllParams) {
     return this.offerService.findAll(query);
   }
-
 }

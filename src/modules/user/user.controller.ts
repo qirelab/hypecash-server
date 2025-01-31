@@ -11,9 +11,8 @@ export class UserController {
   constructor(
     private readonly userService: UserService,
     private readonly emailService: EmailService,
-    private readonly authService: AuthService
-
-  ) { }
+    private readonly authService: AuthService,
+  ) {}
   @Get()
   async getAllUsers(): Promise<User[]> {
     return await this.userService.findAll();
@@ -37,7 +36,9 @@ export class UserController {
   @Get('send-verification')
   @UseGuards(FirebaseAuthGuard)
   async sendVerification(@Req() req: ReqWithUser) {
-    const { user: { email } } = req;
+    const {
+      user: { email },
+    } = req;
     const verificationLink = await this.authService.generateEmailVerificationLink(email);
     await this.emailService.sendVerificationEmail(email, verificationLink);
     return { message: 'Verification email sent' };
