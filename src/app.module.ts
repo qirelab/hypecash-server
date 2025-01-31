@@ -9,9 +9,15 @@ import { Offer } from './modules/offer/entities/offer.entity';
 import { OfferModule } from './modules/offer/offer.module';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import * as path from 'path';
 
 @Module({
   imports: [
+    ServeStaticModule.forRoot({
+      rootPath: path.join(__dirname, '..', 'public'),
+      serveRoot: '/public/',
+    }),
     DatabaseModule,
     TypeOrmModule.forFeature([User, Offer]),
     UserModule,

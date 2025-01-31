@@ -11,9 +11,12 @@ import * as geoip from 'geoip-lite';
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
-  constructor(private readonly userService: UserService) { }
+  constructor(private readonly userService: UserService) {}
 
-  public async verifyAndUpsertUser(accessToken: string, ip: string | string[]): Promise<{
+  public async verifyAndUpsertUser(
+    accessToken: string,
+    ip: string | string[],
+  ): Promise<{
     decodedToken: DecodedIdToken;
     userInfo: User;
   }> {
@@ -71,9 +74,7 @@ export class AuthService {
 
   public async revokeToken(sessionCookie: string): Promise<void> {
     try {
-      const decodedClaims = await admin
-        .auth()
-        .verifySessionCookie(sessionCookie, true);
+      const decodedClaims = await admin.auth().verifySessionCookie(sessionCookie, true);
       await admin.auth().revokeRefreshTokens(decodedClaims.sub);
     } catch (error) {
       if (error instanceof Error) {
@@ -96,7 +97,7 @@ export class AuthService {
 
   async generateEmailVerificationLink(email: string): Promise<string> {
     const actionCodeSettings = {
-      url: process.env.CLIENT_URI + '/profile?emailverified=true',
+      url: `${process.env.CLIENT_URI}/profile?emailverified=true`,
     };
     return await admin.auth().generateEmailVerificationLink(email, actionCodeSettings);
   }

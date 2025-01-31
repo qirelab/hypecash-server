@@ -20,7 +20,7 @@ export class OfferService {
   constructor(
     @InjectRepository(Offer)
     private readonly offerRepository: Repository<Offer>,
-  ) { }
+  ) {}
 
   async findOfferById(gameId: number): Promise<Offer | null> {
     return await this.offerRepository.findOne({ where: { gameId } });
@@ -67,9 +67,7 @@ export class OfferService {
       }
     }
     if (search) {
-      filters.$or = [
-        { name: { $regex: new RegExp(search, 'i') } },
-      ];
+      filters.$or = [{ name: { $regex: new RegExp(search, 'i') } }];
     }
     let sortOption: SortOption = {};
     if (sort) {
@@ -108,33 +106,26 @@ export class OfferService {
         method: 'GET',
         headers: {
           accept: 'application/json',
-          'X-S2S-Token': process.env.BITLABS_API_KEY
-        }
+          'X-S2S-Token': process.env.BITLABS_API_KEY,
+        },
       };
       const response = await fetch(url, options);
       const data = await response.json();
       const offers = data.data.offers;
-      const transformedOffers = offers.map(({
-        id,
-        anchor,
-        events,
-        icon,
-        description,
-        device_targeting: { operating_systems, platforms },
-        is_game,
-        click_url
-      }) => ({
-        gameId: parseInt(id) || 0,
-        name: anchor,
-        price: events.reduce((total, { points = 0 }) => total + Number(points), 0),
-        image: icon,
-        description: description,
-        isAndroid: operating_systems.some(({ name }) => name === "android"),
-        isIos: operating_systems.some(({ name }) => name === "ios"),
-        isDesktop: platforms.some(({ name }) => name === "desktop"),
-        type: is_game ? 'game' : 'other',
-        gameUrl: click_url,
-      }));
+      const transformedOffers = offers.map(
+        ({ id, anchor, events, icon, description, device_targeting: { operating_systems, platforms }, is_game, click_url }) => ({
+          gameId: parseInt(id) || 0,
+          name: anchor,
+          price: events.reduce((total, { points = 0 }) => total + Number(points), 0),
+          image: icon,
+          description: description,
+          isAndroid: operating_systems.some(({ name }) => name === 'android'),
+          isIos: operating_systems.some(({ name }) => name === 'ios'),
+          isDesktop: platforms.some(({ name }) => name === 'desktop'),
+          type: is_game ? 'game' : 'other',
+          gameUrl: click_url,
+        }),
+      );
       for (const offerData of transformedOffers) {
         await this.create(offerData);
       }

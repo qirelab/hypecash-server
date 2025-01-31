@@ -12,4 +12,4 @@ import { AuthService } from '../auth/auth.service';
   providers: [UserService, EmailService, AuthService],
   exports: [UserService],
 })
-export class UserModule { }
+export class UserModule {}

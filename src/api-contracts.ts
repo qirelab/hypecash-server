@@ -1,6 +1,5 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
-import { User } from 'src/modules/user/entities/user.entity';
 import { User as UserMe } from './modules/user/types/user.type';
 
 const c = initContract();

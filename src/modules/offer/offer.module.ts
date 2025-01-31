@@ -6,11 +6,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Offer } from './entities/offer.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Offer]),
-    ScheduleModule.forRoot(),
-  ],
+  imports: [TypeOrmModule.forFeature([Offer]), ScheduleModule.forRoot()],
   controllers: [OfferController],
   providers: [OfferService],
 })
-export class OfferModule { }
+export class OfferModule {}
