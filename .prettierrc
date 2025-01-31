@@ -1,4 +1,6 @@
 {
   "singleQuote": true,
-  "trailingComma": "all"
+  "printWidth": 130,
+  "proseWrap": "never",
+  "tabWidth": 2
 }

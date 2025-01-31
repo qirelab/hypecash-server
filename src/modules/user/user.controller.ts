@@ -1,12 +1,18 @@
 import { Controller, Get, Body, Delete, Patch, Param, Res, UseGuards, Req, ForbiddenException } from '@nestjs/common';
 import { type Response } from 'express';
+import { EmailService } from '../email/email.service';
+import { AuthService } from '../auth/auth.service';
+import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
-import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
 
 @Controller('users')
 export class UserController {
-  constructor(private readonly userService: UserService) { }
+  constructor(
+    private readonly userService: UserService,
+    private readonly emailService: EmailService,
+    private readonly authService: AuthService,
+  ) {}
   @Get()
   async getAllUsers(): Promise<User[]> {
     return await this.userService.findAll();
@@ -25,5 +31,16 @@ export class UserController {
     if (req.user.uid !== id) throw new ForbiddenException();
     const deletedUser = await this.userService.delete(id);
     res.clearCookie('session').status(200).json(deletedUser);
+  }
+
+  @Get('send-verification')
+  @UseGuards(FirebaseAuthGuard)
+  async sendVerification(@Req() req: ReqWithUser) {
+    const {
+      user: { email },
+    } = req;
+    const verificationLink = await this.authService.generateEmailVerificationLink(email);
+    await this.emailService.sendVerificationEmail(email, verificationLink);
+    return { message: 'Verification email sent' };
   }
 }

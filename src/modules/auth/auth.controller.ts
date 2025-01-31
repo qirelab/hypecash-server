@@ -1,11 +1,4 @@
-import {
-  Controller,
-  HttpStatus,
-  Logger,
-  Req,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, HttpStatus, Logger, Req, Res, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { authContract } from 'src/api-contracts';
@@ -17,7 +10,7 @@ import { admin } from './firebase-admin.module';
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
 
-  constructor(private readonly authService: AuthService) { }
+  constructor(private readonly authService: AuthService) {}
 
   @TsRestHandler(authContract.login)
   public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
@@ -26,10 +19,8 @@ export class AuthController {
 
       try {
         const ip = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
-        const { userInfo } =
-          await this.authService.verifyAndUpsertUser(accessToken, ip);
-        const { sessionCookie, expiresIn } =
-          await this.authService.createSessionCookie(accessToken);
+        const { userInfo } = await this.authService.verifyAndUpsertUser(accessToken, ip);
+        const { sessionCookie, expiresIn } = await this.authService.createSessionCookie(accessToken);
         const { emailVerified } = await admin.auth().getUser(userInfo.uid);
         res.cookie('session', sessionCookie, {
           maxAge: expiresIn,
@@ -85,7 +76,7 @@ export class AuthController {
         return {
           status: HttpStatus.OK,
           body: {
-            ...await this.authService.getUserInfo(req.user.uid),
+            ...(await this.authService.getUserInfo(req.user.uid)),
             emailVerified,
             statistic: {
               earnings: {
@@ -115,10 +106,7 @@ export class AuthController {
 
   @TsRestHandler(authContract.logout)
   @UseGuards(FirebaseAuthGuard)
-  public async logout(
-    @Req() req: ReqWithUser,
-    @Res({ passthrough: true }) res: Response,
-  ) {
+  public async logout(@Req() req: ReqWithUser, @Res({ passthrough: true }) res: Response) {
     return tsRestHandler(authContract.logout, async () => {
       try {
         await this.authService.revokeToken(req.cookies.session);

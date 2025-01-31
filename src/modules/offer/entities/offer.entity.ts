@@ -18,7 +18,7 @@ export class Offer {
   image: string;
 
   @Column()
-  description: string
+  description: string;
 
   @Column()
   isAndroid: boolean;
