@@ -39,7 +39,7 @@ export class ResetPasswordLogsService {
     }
   }
 
-  @Cron(CronExpression.EVERY_30_SECONDS)
+  @Cron(CronExpression.EVERY_30_MINUTES)
   async deleteOldLogs(): Promise<void> {
     const currentTime = new Date();
     const oneMinuteAgo = new Date(currentTime.getTime() - 60000);
