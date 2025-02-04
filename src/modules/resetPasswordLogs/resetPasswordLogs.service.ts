@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { LessThan, Repository, MongoRepository } from 'typeorm';
+import { MongoRepository } from 'typeorm';
 import { ResetPasswordLogs } from './entities/resetPasswordLogs.entity';
 
 @Injectable()
@@ -9,7 +9,7 @@ export class ResetPasswordLogsService {
   constructor(
     @InjectRepository(ResetPasswordLogs)
     private readonly resetPasswordLogsRepository: MongoRepository<ResetPasswordLogs>,
-  ) { }
+  ) {}
 
   async addLog(ip: string): Promise<ResetPasswordLogs> {
     const log = this.resetPasswordLogsRepository.create({ ip, lastResetAt: new Date() });
