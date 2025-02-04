@@ -11,6 +11,8 @@ import { MailerModule } from '@nestjs-modules/mailer';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import * as path from 'path';
+import { ResetPasswordLogsModule } from './modules/resetPasswordLogs/resetPasswordLogs.module';
+import { ResetPasswordLogs } from './modules/resetPasswordLogs/entities/resetPasswordLogs.entity';
 
 @Module({
   imports: [
@@ -19,10 +21,11 @@ import * as path from 'path';
       serveRoot: '/public/',
     }),
     DatabaseModule,
-    TypeOrmModule.forFeature([User, Offer]),
+    TypeOrmModule.forFeature([User, Offer, ResetPasswordLogs]),
     UserModule,
     AuthModule,
     OfferModule,
+    ResetPasswordLogsModule,
     MailerModule.forRoot({
       transport: {
         service: 'gmail',

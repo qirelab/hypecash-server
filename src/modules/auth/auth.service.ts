@@ -11,7 +11,7 @@ import * as geoip from 'geoip-lite';
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly userService: UserService) { }
 
   public async verifyAndUpsertUser(
     accessToken: string,
@@ -100,5 +100,12 @@ export class AuthService {
       url: `${process.env.CLIENT_URI}/profile?emailverified=true`,
     };
     return await admin.auth().generateEmailVerificationLink(email, actionCodeSettings);
+  }
+
+  async generatePasswordResetLink(email: string): Promise<string> {
+    const actionCodeSettings = {
+      url: `${process.env.CLIENT_URI}`,
+    };
+    return await admin.auth().generatePasswordResetLink(email, actionCodeSettings);
   }
 }

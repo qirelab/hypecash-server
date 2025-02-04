@@ -1,0 +1,51 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { LessThan, Repository } from 'typeorm';
+import { ResetPasswordLogs } from './entities/resetPasswordLogs.entity';
+
+@Injectable()
+export class ResetPasswordLogsService {
+  constructor(
+    @InjectRepository(ResetPasswordLogs)
+    private readonly resetPasswordLogsRepository: Repository<ResetPasswordLogs>,
+  ) { }
+
+  async addLog(ip: string): Promise<ResetPasswordLogs> {
+    const log = this.resetPasswordLogsRepository.create({ ip, lastResetAt: new Date() });
+    return await this.resetPasswordLogsRepository.save(log);
+  }
+
+  async findByIp(ip: string): Promise<ResetPasswordLogs | null> {
+    return await this.resetPasswordLogsRepository.findOne({ where: { ip } });
+  }
+
+  async checkRequestRateLimit(ip: string): Promise<void> {
+    const lastRequest = await this.findByIp(ip);
+    const currentTime = new Date();
+
+    if (lastRequest) {
+      const timeDifference = currentTime.getTime() - lastRequest.lastResetAt.getTime();
+
+      if (timeDifference < 60000) {
+        throw new BadRequestException('Please wait a minute before attempting this action again');
+      }
+
+      lastRequest.lastResetAt = currentTime;
+      await this.resetPasswordLogsRepository.save(lastRequest);
+    } else {
+      const newLog = this.resetPasswordLogsRepository.create({ ip, lastResetAt: currentTime });
+      await this.resetPasswordLogsRepository.save(newLog);
+    }
+  }
+
+  @Cron(CronExpression.EVERY_30_SECONDS)
+  async deleteOldLogs(): Promise<void> {
+    const currentTime = new Date();
+    const oneMinuteAgo = new Date(currentTime.getTime() - 60000);
+    await this.resetPasswordLogsRepository.delete({
+      lastResetAt: LessThan(oneMinuteAgo),
+    });
+  }
+
+}
