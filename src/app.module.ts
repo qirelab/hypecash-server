@@ -1,16 +1,16 @@
+import * as path from 'path';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from 'src/config/database.module';
-import { SeleniumService } from './untils/selenium.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from 'src/modules/user/entities/user.entity';
+import { MailerModule } from '@nestjs-modules/mailer';
+import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import { SeleniumService } from './untils/selenium.service';
 import { UserModule } from './modules/user/user.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { Offer } from './modules/offer/entities/offer.entity';
 import { OfferModule } from './modules/offer/offer.module';
-import { MailerModule } from '@nestjs-modules/mailer';
-import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
-import { ServeStaticModule } from '@nestjs/serve-static';
-import * as path from 'path';
 import { ResetPasswordLogsModule } from './modules/resetPasswordLogs/resetPasswordLogs.module';
 import { ResetPasswordLogs } from './modules/resetPasswordLogs/entities/resetPasswordLogs.entity';
 

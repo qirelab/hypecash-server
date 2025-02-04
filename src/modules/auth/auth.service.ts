@@ -1,11 +1,11 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { DecodedIdToken } from 'firebase-admin/lib/auth';
-import { admin } from './firebase-admin.module';
 import { UserService } from 'src/modules/user/user.service';
 import { User } from 'src/modules/user/entities/user.entity';
 import { authContract } from 'src/api-contracts';
 import { TsRestException } from '@ts-rest/nest';
 import * as geoip from 'geoip-lite';
+import { admin } from './firebase-admin.module';
 
 @Injectable()
 export class AuthService {
@@ -80,7 +80,7 @@ export class AuthService {
       if (error instanceof Error) {
         throw new TsRestException(authContract.logout, {
           body: {
-            message: "You're not authorized to access this resource",
+            message: 'You\'re not authorized to access this resource',
           },
           status: HttpStatus.UNAUTHORIZED,
         });

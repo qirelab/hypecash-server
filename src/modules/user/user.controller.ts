@@ -3,9 +3,9 @@ import { type Response } from 'express';
 import { EmailService } from '../email/email.service';
 import { AuthService } from '../auth/auth.service';
 import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
+import { ResetPasswordLogsService } from '../resetPasswordLogs/resetPasswordLogs.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
-import { ResetPasswordLogsService } from '../resetPasswordLogs/resetPasswordLogs.service';
 
 @Controller('users')
 export class UserController {
@@ -15,6 +15,7 @@ export class UserController {
     private readonly authService: AuthService,
     private readonly resetPasswordLogsService: ResetPasswordLogsService,
   ) {}
+  
   @Get()
   async getAllUsers(): Promise<User[]> {
     return await this.userService.findAll();
