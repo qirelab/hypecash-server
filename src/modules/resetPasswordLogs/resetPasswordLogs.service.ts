@@ -1,14 +1,14 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { LessThan, Repository } from 'typeorm';
+import { LessThan, Repository, MongoRepository } from 'typeorm';
 import { ResetPasswordLogs } from './entities/resetPasswordLogs.entity';
 
 @Injectable()
 export class ResetPasswordLogsService {
   constructor(
     @InjectRepository(ResetPasswordLogs)
-    private readonly resetPasswordLogsRepository: Repository<ResetPasswordLogs>,
+    private readonly resetPasswordLogsRepository: MongoRepository<ResetPasswordLogs>,
   ) { }
 
   async addLog(ip: string): Promise<ResetPasswordLogs> {
@@ -43,8 +43,8 @@ export class ResetPasswordLogsService {
   async deleteOldLogs(): Promise<void> {
     const currentTime = new Date();
     const oneMinuteAgo = new Date(currentTime.getTime() - 60000);
-    await this.resetPasswordLogsRepository.delete({
-      lastResetAt: LessThan(oneMinuteAgo),
+    await this.resetPasswordLogsRepository.deleteMany({
+      lastResetAt: { $lt: oneMinuteAgo },
     });
   }
 
