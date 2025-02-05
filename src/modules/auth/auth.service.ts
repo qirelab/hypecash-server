@@ -1,10 +1,10 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { DecodedIdToken } from 'firebase-admin/lib/auth';
-import { UserService } from 'src/modules/user/user.service';
-import { User } from 'src/modules/user/entities/user.entity';
-import { authContract } from 'src/api-contracts';
 import { TsRestException } from '@ts-rest/nest';
 import * as geoip from 'geoip-lite';
+import { DecodedIdToken } from 'firebase-admin/lib/auth';
+import { UserService } from '@/modules/user/user.service';
+import { User } from '@/modules/user/entities/user.entity';
+import { authContract } from '@/api-contracts';
 import { admin } from './firebase-admin.module';
 
 @Injectable()
