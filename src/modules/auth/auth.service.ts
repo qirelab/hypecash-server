@@ -104,7 +104,7 @@ export class AuthService {
 
   async generatePasswordResetLink(email: string): Promise<string> {
     const actionCodeSettings = {
-      url: `${process.env.CLIENT_URI}`,
+      url: process.env.CLIENT_URI,
     };
     return await admin.auth().generatePasswordResetLink(email, actionCodeSettings);
   }

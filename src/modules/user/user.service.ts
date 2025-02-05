@@ -19,7 +19,7 @@ export class UserService {
 
   async findOneByEmail(email: string): Promise<User | null> {
     return await this.userRepository.findOne({
-      where: { email: email },
+      where: { email },
     });
   }
 
