@@ -41,7 +41,7 @@ export class OfferService {
     if (exists) {
       return null;
     }
-    const offer = this.offerRepository.create(offerData);
+    const offer = this.offerRepository.create({...offerData, popularity: 4.3});  //TODO: It should be replaced after the logic is developed
     return await this.offerRepository.save(offer);
   }
 

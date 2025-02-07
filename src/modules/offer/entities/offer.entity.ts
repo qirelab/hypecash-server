@@ -38,7 +38,7 @@ export class Offer {
   @Column()
   type: string;
 
-  @Column({ default: 4.3 }) //TODO: It should be replaced after the logic is developed
+  @Column()
   popularity: number;
 
   @Column()
