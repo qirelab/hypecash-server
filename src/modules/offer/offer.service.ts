@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Offer } from './entities/offer.entity';
-import { Repository } from 'typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { ObjectId } from 'mongodb';
+import { Repository } from 'typeorm';
+import { TaskService } from '@/modules/task/task.service';
+import { TaskWithUserStatus } from '@/modules/task/types/task.type';
+import { Offer } from './entities/offer.entity';
 import { FindAllParams } from './dtos/FindAllParams.dto';
+import { OfferMainInfo } from './types/offer.type';
 
 interface FilterOption {
   $and?: { $or: Partial<Offer>[] }[];
@@ -20,14 +24,20 @@ export class OfferService {
   constructor(
     @InjectRepository(Offer)
     private readonly offerRepository: Repository<Offer>,
+    private readonly taskService: TaskService,
   ) {}
 
-  async findOfferById(gameId: number): Promise<Offer | null> {
+  async findOfferByGameId(gameId: number): Promise<Offer | null> {
     return await this.offerRepository.findOne({ where: { gameId } });
   }
 
+  async findOfferById(id: ObjectId): Promise<Offer | null> {
+    console.log(id);
+    return await this.offerRepository.findOneBy({ _id: id });
+  }
+
   async create(offerData: Partial<Offer>): Promise<Offer | null> {
-    const exists = await this.findOfferById(offerData.gameId);
+    const exists = await this.findOfferByGameId(offerData.gameId);
     if (exists) {
       return null;
     }
@@ -37,7 +47,7 @@ export class OfferService {
 
   async findAll({ offset, limit, type, platform, search, sort }: FindAllParams): Promise<{
     meta: { total: number; offset: number; limit: number };
-    offers: Offer[];
+    offers: OfferMainInfo[];
   }> {
     const filters: FilterOption = {};
     if (type) {
@@ -88,14 +98,36 @@ export class OfferService {
       take: limit,
       order: sortOption,
     });
+
+    const modifiedOffers: OfferMainInfo[] = offers.map(offer => ({
+      id: offer._id.toString(),
+      name: offer.name,
+      type: offer.type,
+      price: offer.price,
+      image: offer.image,
+      isAndroid: offer.isAndroid,
+      isIos: offer.isIos,
+      isDesktop: offer.isDesktop,
+    }));
+
     return {
       meta: {
         total,
         offset,
         limit,
       },
-      offers,
+      offers: modifiedOffers,
     };
+  }
+
+  calculateStatus(tasks: TaskWithUserStatus[]): string {
+    if (tasks.every(task => task.status === 'completed')) {
+      return 'completed';
+    } else if (tasks.some(task => task.status === 'in-progress')) {
+      return 'in-progress';
+    } else {
+      return 'not-started';
+    }
   }
 
   @Cron(CronExpression.EVERY_4_HOURS)
@@ -113,7 +145,7 @@ export class OfferService {
       const data = await response.json();
       const offers = data.data.offers;
       const transformedOffers = offers.map(
-        ({ id, anchor, events, icon, description, device_targeting: { operating_systems, platforms }, is_game, click_url }) => ({
+        ({ id, anchor, events, icon, requirements, description, device_targeting: { operating_systems, platforms }, is_game, click_url }) => ({
           gameId: parseInt(id) || 0,
           name: anchor,
           price: events.reduce((total, { points = 0 }) => total + Number(points), 0),
@@ -124,10 +156,21 @@ export class OfferService {
           isDesktop: platforms.some(({ name }) => name === 'desktop'),
           type: is_game ? 'game' : 'other',
           gameUrl: click_url,
+          requirements: requirements,
+          partner: 'Bitlabs',
+          tasks: events.map(({ id: taskId, name, points = 0 }) => ({
+            taskId: taskId,
+            offerId: id,
+            price: Number(points),
+            description: name || '',
+          })),
         }),
       );
       for (const offerData of transformedOffers) {
         await this.create(offerData);
+        for (const task of offerData.tasks) {
+          await this.taskService.create(task);
+        }
       }
     } catch (error) {
       throw new Error('Error when receiving and saving offers: ' + error.message);

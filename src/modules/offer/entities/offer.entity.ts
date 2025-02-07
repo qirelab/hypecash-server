@@ -3,7 +3,7 @@ import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
 @Entity('offers')
 export class Offer {
   @ObjectIdColumn()
-  id: ObjectId;
+  _id: ObjectId;
 
   @Column()
   gameId: number;
@@ -30,7 +30,16 @@ export class Offer {
   isDesktop: boolean;
 
   @Column()
+  requirements: string;
+
+  @Column()
+  partner: string;
+
+  @Column()
   type: string;
+
+  @Column({ default: 4.3 }) //TODO: It should be replaced after the logic is developed
+  popularity: number;
 
   @Column()
   gameUrl: string;
