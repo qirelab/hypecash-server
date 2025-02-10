@@ -32,7 +32,6 @@ export class OfferService {
   }
 
   async findOfferById(id: ObjectId): Promise<Offer | null> {
-    console.log(id);
     return await this.offerRepository.findOneBy({ _id: id });
   }
 
@@ -123,11 +122,11 @@ export class OfferService {
   calculateStatus(tasks: TaskWithUserStatus[]): string {
     if (tasks.every(task => task.status === 'completed')) {
       return 'completed';
-    } else if (tasks.some(task => task.status === 'in-progress')) {
-      return 'in-progress';
-    } else {
-      return 'not-started';
     }
+    if (tasks.some(task => task.status === 'in-progress')) {
+      return 'in-progress';
+    }
+    return 'not-started';
   }
 
   @Cron(CronExpression.EVERY_4_HOURS)
