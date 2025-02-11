@@ -6,7 +6,7 @@ export class UserTask {
   id: ObjectId;
 
   @ObjectIdColumn()
-  userId: ObjectId;
+  userUid: string;
 
   @ObjectIdColumn()
   taskId: ObjectId;
