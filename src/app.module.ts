@@ -1,9 +1,9 @@
+import * as path from 'path';
 import { Module } from '@nestjs/common';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import * as path from 'path';
 import { DatabaseModule } from '@/config/database.module';
 import { User } from '@/modules/user/entities/user.entity';
 import { SeleniumService } from './untils/selenium.service';
@@ -12,6 +12,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { Offer } from './modules/offer/entities/offer.entity';
 import { OfferModule } from './modules/offer/offer.module';
 import { TaskModule } from './modules/task/task.module';
+import { ResetPasswordLogsModule } from './modules/resetPasswordLogs/resetPasswordLogs.module';
+import { ResetPasswordLogs } from './modules/resetPasswordLogs/entities/resetPasswordLogs.entity';
 
 @Module({
   imports: [
@@ -20,11 +22,12 @@ import { TaskModule } from './modules/task/task.module';
       serveRoot: '/public/',
     }),
     DatabaseModule,
-    TypeOrmModule.forFeature([User, Offer]),
+    TypeOrmModule.forFeature([User, Offer, ResetPasswordLogs]),
     UserModule,
     AuthModule,
     OfferModule,
     TaskModule,
+    ResetPasswordLogsModule,
     MailerModule.forRoot({
       transport: {
         service: 'gmail',
