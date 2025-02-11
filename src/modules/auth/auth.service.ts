@@ -1,17 +1,17 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { DecodedIdToken } from 'firebase-admin/lib/auth';
-import { admin } from './firebase-admin.module';
-import { UserService } from 'src/modules/user/user.service';
-import { User } from 'src/modules/user/entities/user.entity';
-import { authContract } from 'src/api-contracts';
 import { TsRestException } from '@ts-rest/nest';
 import * as geoip from 'geoip-lite';
+import { DecodedIdToken } from 'firebase-admin/lib/auth';
+import { UserService } from '@/modules/user/user.service';
+import { User } from '@/modules/user/entities/user.entity';
+import { authContract } from '@/api-contracts';
+import { admin } from './firebase-admin.module';
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly userService: UserService) { }
 
   public async verifyAndUpsertUser(
     accessToken: string,
@@ -80,7 +80,7 @@ export class AuthService {
       if (error instanceof Error) {
         throw new TsRestException(authContract.logout, {
           body: {
-            message: "You're not authorized to access this resource",
+            message: 'You\'re not authorized to access this resource',
           },
           status: HttpStatus.UNAUTHORIZED,
         });
@@ -100,5 +100,12 @@ export class AuthService {
       url: `${process.env.CLIENT_URI}/profile?emailverified=true`,
     };
     return await admin.auth().generateEmailVerificationLink(email, actionCodeSettings);
+  }
+
+  async generatePasswordResetLink(email: string): Promise<string> {
+    const actionCodeSettings = {
+      url: process.env.CLIENT_URI,
+    };
+    return await admin.auth().generatePasswordResetLink(email, actionCodeSettings);
   }
 }

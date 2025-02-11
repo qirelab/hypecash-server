@@ -15,4 +15,16 @@ export class EmailService {
       },
     });
   }
+
+  async sendResetPasswordEmail(email: string, resetLink: string, username: string) {
+    await this.mailerService.sendMail({
+      subject: 'Email Reset Password - HypeCash',
+      to: email,
+      template: './email-reset-password',
+      context: {
+        resetLink,
+        username,
+      },
+    });
+  }
 }
