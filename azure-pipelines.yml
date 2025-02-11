@@ -27,7 +27,7 @@ stages:
         versionSpec: '20.x'
       displayName: 'Install Node.js'
     - script: |
-        npm install
+        npm install --legacy-peer-deps
         npm run lint
         npm run build
       displayName: 'npm install and build'
