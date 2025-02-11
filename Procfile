@@ -1,1 +1,1 @@
-web: npm run start
+web: node --max-old-space-size=500 dist/main.js
