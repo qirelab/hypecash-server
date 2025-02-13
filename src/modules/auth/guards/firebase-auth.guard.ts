@@ -34,3 +34,31 @@ export class FirebaseAuthGuard implements CanActivate {
     }
   }
 }
+
+@Injectable()
+export class FirebaseAuthGuardMe implements CanActivate {
+  public async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<ReqWithUser>();
+    const sessionCookie = request.cookies.session as string | undefined | null;
+
+    if (!sessionCookie) {
+      request.user = null;
+      return true;
+    };
+
+    try {
+      const decodedClaims = await admin.auth().verifySessionCookie(sessionCookie, true);
+      if (!decodedClaims.email) return false;
+
+      request.user = {
+        email: decodedClaims.email,
+        uid: decodedClaims.uid,
+      };
+
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    }
+  }
+}

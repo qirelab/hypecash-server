@@ -2,7 +2,7 @@ import { Controller, HttpStatus, Logger, Req, Res, UseGuards } from '@nestjs/com
 import { AuthService } from './auth.service';
 import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { authContract } from 'src/api-contracts';
-import { FirebaseAuthGuard, ReqWithUser } from './guards/firebase-auth.guard';
+import { FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
 import { type Response, type Request } from 'express';
 import { admin } from './firebase-admin.module';
 
@@ -10,7 +10,7 @@ import { admin } from './firebase-admin.module';
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
 
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
   @TsRestHandler(authContract.login)
   public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
@@ -68,25 +68,38 @@ export class AuthController {
   }
 
   @TsRestHandler(authContract.me)
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuardMe)
   public async me(@Req() req: ReqWithUser) {
-    const { emailVerified } = await admin.auth().getUser(req.user.uid);
     return tsRestHandler(authContract.me, async () => {
       try {
+        if (!req.user) {
+          return {
+            status: HttpStatus.OK,
+            body: {
+              user: null,
+              message: 'Authorization is required',
+            },
+          };
+        }
+        const { emailVerified } = await admin.auth().getUser(req.user.uid);
+
         return {
           status: HttpStatus.OK,
           body: {
-            ...(await this.authService.getUserInfo(req.user.uid)),
-            emailVerified,
-            statistic: {
-              earnings: {
-                earning: 0,
-                referral: 0,
-                last30days: 0,
+            user: {
+              ...(await this.authService.getUserInfo(req.user.uid)),
+              emailVerified,
+              statistic: {
+                earnings: {
+                  earning: 0,
+                  referral: 0,
+                  last30days: 0,
+                },
+                countUserReffer: 0,
+                countCompletedOffers: 0,
               },
-              countUserReffer: 0,
-              countCompletedOffers: 0,
             },
+            message: 'User data retrieved successfully',
           },
         };
       } catch (error) {
