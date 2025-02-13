@@ -1,9 +1,9 @@
 import { Controller, Get, Body, Delete, Patch, Param, Res, UseGuards, Req, ForbiddenException, Post, BadRequestException, Ip } from '@nestjs/common';
 import { type Response } from 'express';
-import { EmailService } from '../email/email.service';
-import { AuthService } from '../auth/auth.service';
-import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
-import { ResetPasswordLogsService } from '../resetPasswordLogs/resetPasswordLogs.service';
+import { EmailService } from '@/modules/email/email.service';
+import { AuthService } from '@/modules/auth/auth.service';
+import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard';
+import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 
@@ -13,9 +13,9 @@ export class UserController {
     private readonly userService: UserService,
     private readonly emailService: EmailService,
     private readonly authService: AuthService,
-    private readonly resetPasswordLogsService: ResetPasswordLogsService,
-  ) {}
-  
+    private readonly requestsLogsService: RequestsLogsService,
+  ) { }
+
   @Get()
   async getAllUsers(): Promise<User[]> {
     return await this.userService.findAll();
@@ -36,9 +36,14 @@ export class UserController {
     res.clearCookie('session').status(200).json(deletedUser);
   }
 
-  @Get('send-verification')
+  @Post('send-verification')
   @UseGuards(FirebaseAuthGuard)
-  async sendVerification(@Req() req: ReqWithUser) {
+  async sendVerification(@Req() req: ReqWithUser, @Body() body: { token: string }, @Ip() ip: string) {
+    await this.authService.checkCaptchaToken(body.token);
+    const check = await this.requestsLogsService.checkRequestRateLimit(ip, 600000);
+    if (!check) {
+      throw new BadRequestException('You can resend the confirmation email after 10 minutes');
+    }
     const {
       user: { email },
     } = req;
@@ -49,7 +54,10 @@ export class UserController {
 
   @Post('reset-password')
   async resetPassword(@Body() body: { email: string }, @Ip() ip: string) {
-    await this.resetPasswordLogsService.checkRequestRateLimit(ip);
+    const check = await this.requestsLogsService.checkRequestRateLimit(ip, 60000);
+    if (!check) {
+      throw new BadRequestException('Please wait a minute before attempting this action again');
+    }
     const { email } = body;
     const user = await this.userService.findOneByEmail(email);
     if (!user) {

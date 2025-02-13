@@ -1,17 +1,17 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ResetPasswordLogsService } from '@/modules/resetPasswordLogs/resetPasswordLogs.service';
-import { ResetPasswordLogs } from '@/modules/resetPasswordLogs/entities/resetPasswordLogs.entity';
-import { EmailService } from '../email/email.service';
-import { AuthService } from '../auth/auth.service';
+import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
+import { RequestsLogs } from '@/modules/requestsLogs/entities/requestsLogs.entity';
+import { EmailService } from '@/modules/email/email.service';
+import { AuthService } from '@/modules/auth/auth.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, ResetPasswordLogs])],
+  imports: [TypeOrmModule.forFeature([User, RequestsLogs])],
   controllers: [UserController],
-  providers: [UserService, EmailService, AuthService, ResetPasswordLogsService],
+  providers: [UserService, EmailService, AuthService, RequestsLogsService],
   exports: [UserService],
 })
 export class UserModule { }
