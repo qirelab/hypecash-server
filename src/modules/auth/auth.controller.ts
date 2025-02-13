@@ -3,7 +3,7 @@ import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { type Response, type Request } from 'express';
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { authContract } from '@/api-contracts';
-import { FirebaseAuthGuard, ReqWithUser } from './guards/firebase-auth.guard';
+import { FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
 import { admin } from './firebase-admin.module';
 import { AuthService } from './auth.service';
 
@@ -72,25 +72,38 @@ export class AuthController {
   }
 
   @TsRestHandler(authContract.me)
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuardMe)
   public async me(@Req() req: ReqWithUser) {
-    const { emailVerified } = await admin.auth().getUser(req.user.uid);
     return tsRestHandler(authContract.me, async () => {
       try {
+        if (!req.user) {
+          return {
+            status: HttpStatus.OK,
+            body: {
+              user: null,
+              message: 'Authorization is required',
+            },
+          };
+        }
+        const { emailVerified } = await admin.auth().getUser(req.user.uid);
+
         return {
           status: HttpStatus.OK,
           body: {
-            ...(await this.authService.getUserInfo(req.user.uid)),
-            emailVerified,
-            statistic: {
-              earnings: {
-                earning: 0,
-                referral: 0,
-                last30days: 0,
+            user: {
+              ...(await this.authService.getUserInfo(req.user.uid)),
+              emailVerified,
+              statistic: {
+                earnings: {
+                  earning: 0,
+                  referral: 0,
+                  last30days: 0,
+                },
+                countUserReffer: 0,
+                countCompletedOffers: 0,
               },
-              countUserReffer: 0,
-              countCompletedOffers: 0,
             },
+            message: 'User data retrieved successfully',
           },
         };
       } catch (error) {
