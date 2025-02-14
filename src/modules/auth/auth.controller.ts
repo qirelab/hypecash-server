@@ -1,9 +1,10 @@
 import { Controller, HttpStatus, Logger, Req, Res, UseGuards } from '@nestjs/common';
-import { AuthService } from './auth.service';
+import { RealIP } from 'nestjs-real-ip';
 import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
-import { authContract } from 'src/api-contracts';
-import { FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
 import { type Response, type Request } from 'express';
+import { authContract } from '@/api-contracts';
+import { AuthService } from './auth.service';
+import { FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
 import { admin } from './firebase-admin.module';
 
 
@@ -14,12 +15,11 @@ export class AuthController {
   constructor(private readonly authService: AuthService) { }
 
   @TsRestHandler(authContract.login)
-  public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
+  public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request, @RealIP() ip: string) {
     return tsRestHandler(authContract.login, async ({ headers }) => {
       const accessToken = headers.authorization.replace('Bearer ', '');
 
       try {
-        const ip = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
         const { userInfo } = await this.authService.verifyAndUpsertUser(accessToken, ip);
         const { sessionCookie, expiresIn } = await this.authService.createSessionCookie(accessToken);
         const { emailVerified } = await admin.auth().getUser(userInfo.uid);
