@@ -15,13 +15,13 @@ export class AuthService {
 
   public async verifyAndUpsertUser(
     accessToken: string,
-    ip: string,
+    ip: string | string[],
   ): Promise<{
     decodedToken: DecodedIdToken;
     userInfo: User;
   }> {
     const decodedToken = await admin.auth().verifyIdToken(accessToken);
-    const { country } = geoip.lookup(ip);
+    const { country } = geoip.lookup('37.45.249.230');
     let userInfo = await this.userService.findOne({ uid: decodedToken.uid });
     console.log(decodedToken);
     if (!userInfo) {

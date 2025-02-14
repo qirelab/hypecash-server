@@ -5,7 +5,6 @@ import { authContract } from 'src/api-contracts';
 import { FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
 import { type Response, type Request } from 'express';
 import { admin } from './firebase-admin.module';
-import { RealIP } from 'nestjs-real-ip';
 
 
 @Controller()
@@ -15,12 +14,12 @@ export class AuthController {
   constructor(private readonly authService: AuthService) { }
 
   @TsRestHandler(authContract.login)
-  public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request, @RealIP() ip: string) {
+  public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
     return tsRestHandler(authContract.login, async ({ headers }) => {
       const accessToken = headers.authorization.replace('Bearer ', '');
 
       try {
-        // const ip = req.connection.remoteAddress;
+        const ip = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
         const { userInfo } = await this.authService.verifyAndUpsertUser(accessToken, ip);
         const { sessionCookie, expiresIn } = await this.authService.createSessionCookie(accessToken);
         const { emailVerified } = await admin.auth().getUser(userInfo.uid);
@@ -53,7 +52,7 @@ export class AuthController {
           return {
             status: HttpStatus.UNAUTHORIZED,
             body: {
-              message: "You're not authorized to access this resource"+ip,
+              message: "You're not authorized to access this resource",
             },
           };
         }
