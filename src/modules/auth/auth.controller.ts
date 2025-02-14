@@ -18,7 +18,7 @@ export class AuthController {
       const accessToken = headers.authorization.replace('Bearer ', '');
 
       try {
-        const ip = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+        const ip = req.connection.remoteAddress;
         const { userInfo } = await this.authService.verifyAndUpsertUser(accessToken, ip);
         const { sessionCookie, expiresIn } = await this.authService.createSessionCookie(accessToken);
         const { emailVerified } = await admin.auth().getUser(userInfo.uid);
