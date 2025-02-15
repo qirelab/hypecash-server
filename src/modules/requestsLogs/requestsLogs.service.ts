@@ -44,7 +44,7 @@ export class RequestsLogsService {
   @Cron(CronExpression.EVERY_30_MINUTES)
   async deleteOldLogs(): Promise<void> {
     const currentTime = new Date();
-    const oneMinuteAgo = new Date(currentTime.getTime() - APP_CONSTANTS.EMAIL_REQUEST_INTERVAL_MS);
+    const oneMinuteAgo = new Date(currentTime.getTime() - APP_CONSTANTS.VERIFICATION_EMAIL_INTERVAL);
     await this.requestsLogsRepository.deleteMany({
       lastResetAt: { $lt: oneMinuteAgo },
     });

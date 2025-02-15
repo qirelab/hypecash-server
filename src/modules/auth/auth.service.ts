@@ -21,7 +21,7 @@ export class AuthService {
     userInfo: User;
   }> {
     const decodedToken = await admin.auth().verifyIdToken(accessToken);
-    const { country } = geoip.lookup('37.45.249.230');
+    const lookup = geoip.lookup('37.45.249.230');
     let userInfo = await this.userService.findOne({ uid: decodedToken.uid });
     console.log(decodedToken);
     if (!userInfo) {
@@ -32,7 +32,7 @@ export class AuthService {
         prevLoginAt: new Date(),
         avatarUrl: decodedToken.picture,
         createdAt: new Date(),
-        signUpCountryCode: country,
+        signUpCountryCode: lookup.country || 'BY',
         referralLink: `${process.env.REFERALL_URI}${decodedToken.uid}`,
         private: false,
       });

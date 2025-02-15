@@ -1,5 +1,6 @@
 import { Controller, Get, Body, Delete, Patch, Param, Res, UseGuards, Req, ForbiddenException, Post, BadRequestException, Ip } from '@nestjs/common';
 import { type Response } from 'express';
+import { APP_CONSTANTS } from '@/constants';
 import { EmailService } from '@/modules/email/email.service';
 import { AuthService } from '@/modules/auth/auth.service';
 import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard';
@@ -40,7 +41,7 @@ export class UserController {
   @UseGuards(FirebaseAuthGuard)
   async sendVerification(@Req() req: ReqWithUser, @Body() body: { token: string }, @Ip() ip: string) {
     await this.authService.checkCaptchaToken(body.token);
-    const check = await this.requestsLogsService.checkRequestRateLimit(ip, 600000);
+    const check = await this.requestsLogsService.checkRequestRateLimit(ip, APP_CONSTANTS.VERIFICATION_EMAIL_INTERVAL);
     if (!check) {
       throw new BadRequestException('You can resend the confirmation email after 10 minutes');
     }
@@ -54,7 +55,7 @@ export class UserController {
 
   @Post('reset-password')
   async resetPassword(@Body() body: { email: string }, @Ip() ip: string) {
-    const check = await this.requestsLogsService.checkRequestRateLimit(ip, 60000);
+    const check = await this.requestsLogsService.checkRequestRateLimit(ip, APP_CONSTANTS.EMAIL_REESET_PASSWORD_INTERVAL_MS);
     if (!check) {
       throw new BadRequestException('Please wait a minute before attempting this action again');
     }
