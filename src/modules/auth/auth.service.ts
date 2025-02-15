@@ -23,7 +23,6 @@ export class AuthService {
     const decodedToken = await admin.auth().verifyIdToken(accessToken);
     const { country } = geoip.lookup('37.45.249.230');
     let userInfo = await this.userService.findOne({ uid: decodedToken.uid });
-    console.log(decodedToken);
     if (!userInfo) {
       userInfo = await this.userService.create({
         uid: decodedToken.uid,
@@ -37,7 +36,11 @@ export class AuthService {
         private: false,
       });
     } else {
-      await this.userService.update(userInfo.uid, { prevLoginAt: new Date() });
+      userInfo = await this.userService.update(userInfo.uid, {
+        prevLoginAt: new Date(),
+        name: decodedToken.name || userInfo.name,
+        avatarUrl: decodedToken.picture || userInfo.avatarUrl,
+      });
     }
 
     return {

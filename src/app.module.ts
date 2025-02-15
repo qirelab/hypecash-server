@@ -14,6 +14,7 @@ import { OfferModule } from './modules/offer/offer.module';
 import { TaskModule } from './modules/task/task.module';
 import { ResetPasswordLogsModule } from './modules/resetPasswordLogs/resetPasswordLogs.module';
 import { ResetPasswordLogs } from './modules/resetPasswordLogs/entities/resetPasswordLogs.entity';
+import { SteamModule } from './modules/steam/steam.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { ResetPasswordLogs } from './modules/resetPasswordLogs/entities/resetPas
     TypeOrmModule.forFeature([User, Offer, ResetPasswordLogs]),
     UserModule,
     AuthModule,
+    SteamModule,
     OfferModule,
     TaskModule,
     ResetPasswordLogsModule,
