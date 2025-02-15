@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
+import { RequestsLogsModule } from '@/modules/requestsLogs/requestsLogs.module';
+import { UserModule } from '@/modules/user/user.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { UserModule } from 'src/modules/user/user.module';
 
 @Module({
-  imports: [UserModule],
+  imports: [UserModule, RequestsLogsModule],
   controllers: [AuthController],
   providers: [AuthService],
 })

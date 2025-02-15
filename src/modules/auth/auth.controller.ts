@@ -1,18 +1,23 @@
-import { Controller, HttpStatus, Logger, Req, Res, UseGuards } from '@nestjs/common';
-import { RealIP } from 'nestjs-real-ip';
+import { BadRequestException, Controller, Get, HttpStatus, Ip, Logger, Req, Res, UseGuards } from '@nestjs/common';
 import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { type Response, type Request } from 'express';
+import { APP_CONSTANTS } from '@/constants';
+import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { authContract } from '@/api-contracts';
-import { AuthService } from './auth.service';
+import { RealIP } from 'nestjs-real-ip';
 import { FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
 import { admin } from './firebase-admin.module';
+import { AuthService } from './auth.service';
 
 
 @Controller()
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
 
-  constructor(private readonly authService: AuthService) { }
+  constructor(
+    private readonly authService: AuthService,
+    private readonly requestsLogsService: RequestsLogsService,
+  ) { }
 
   @TsRestHandler(authContract.login)
   public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request, @RealIP() ip: string) {
@@ -140,5 +145,14 @@ export class AuthController {
         };
       }
     });
+  }
+
+  @Get('auth/sign-up')
+  async signUp(@Ip() ip: string) {
+    const check = await this.requestsLogsService.checkRequestRateLimit(ip, APP_CONSTANTS.SIGN_IN_INTERVAL);
+    if (!check) {
+      throw new BadRequestException('Please wait a few seconds before attempting to register again.');
+    }
+    return { message: 'Reset password email sent' };
   }
 }

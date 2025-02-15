@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { TsRestException } from '@ts-rest/nest';
 import * as geoip from 'geoip-lite';
 import { DecodedIdToken } from 'firebase-admin/lib/auth';
@@ -21,7 +21,7 @@ export class AuthService {
     userInfo: User;
   }> {
     const decodedToken = await admin.auth().verifyIdToken(accessToken);
-    const { country } = geoip.lookup(ip);
+    const lookup = geoip.lookup('37.45.249.230');
     let userInfo = await this.userService.findOne({ uid: decodedToken.uid });
     if (!userInfo) {
       userInfo = await this.userService.create({
@@ -31,7 +31,7 @@ export class AuthService {
         prevLoginAt: new Date(),
         avatarUrl: decodedToken.picture,
         createdAt: new Date(),
-        signUpCountryCode: country,
+        signUpCountryCode: lookup.country || 'BY',
         referralLink: `${process.env.REFERALL_URI}${decodedToken.uid}`,
         private: false,
       });
@@ -110,5 +110,23 @@ export class AuthService {
       url: process.env.CLIENT_URI,
     };
     return await admin.auth().generatePasswordResetLink(email, actionCodeSettings);
+  }
+
+  async checkCaptchaToken(token: string): Promise<void> {
+    if (!token) {
+      throw new BadRequestException('reCAPTCHA check failed');
+    }
+    const response = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        secret: process.env.RECAPTCHA_SECRET_KEY,
+        response: token,
+      }).toString(),
+    });
+    const data = await response.json();
+    if (!data.success) {
+      throw new BadRequestException('reCAPTCHA check failed');
+    }
   }
 }

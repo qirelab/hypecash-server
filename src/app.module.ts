@@ -12,8 +12,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { Offer } from './modules/offer/entities/offer.entity';
 import { OfferModule } from './modules/offer/offer.module';
 import { TaskModule } from './modules/task/task.module';
-import { ResetPasswordLogsModule } from './modules/resetPasswordLogs/resetPasswordLogs.module';
-import { ResetPasswordLogs } from './modules/resetPasswordLogs/entities/resetPasswordLogs.entity';
+import { RequestsLogs } from './modules/requestsLogs/entities/requestsLogs.entity';
+import { RequestsLogsModule } from './modules/requestsLogs/requestsLogs.module';
 import { SteamModule } from './modules/steam/steam.module';
 
 @Module({
@@ -23,13 +23,13 @@ import { SteamModule } from './modules/steam/steam.module';
       serveRoot: '/public/',
     }),
     DatabaseModule,
-    TypeOrmModule.forFeature([User, Offer, ResetPasswordLogs]),
+    TypeOrmModule.forFeature([User, Offer, RequestsLogs]),
     UserModule,
     AuthModule,
     SteamModule,
     OfferModule,
     TaskModule,
-    ResetPasswordLogsModule,
+    RequestsLogsModule,
     MailerModule.forRoot({
       transport: {
         service: 'gmail',

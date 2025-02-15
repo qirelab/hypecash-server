@@ -1,7 +1,7 @@
 import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
 
-@Entity('resetPasswordLogs')
-export class ResetPasswordLogs {
+@Entity('requestsLogs')
+export class RequestsLogs {
   @ObjectIdColumn()
   id: ObjectId;
 
