@@ -50,6 +50,7 @@ export class UserService {
       throw new NotFoundException(`User with uid ${uid} not found`);
     }
     await admin.auth().deleteUser(uid);
+    await admin.app().database().ref(`profiles/${uid}`).remove();
     await this.userRepository.remove(existingUser);
     return existingUser;
   }

@@ -4,9 +4,11 @@ import { type Response, type Request } from 'express';
 import { APP_CONSTANTS } from '@/constants';
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { authContract } from '@/api-contracts';
+import { RealIP } from 'nestjs-real-ip';
 import { FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
 import { admin } from './firebase-admin.module';
 import { AuthService } from './auth.service';
+
 
 @Controller()
 export class AuthController {
@@ -18,12 +20,11 @@ export class AuthController {
   ) { }
 
   @TsRestHandler(authContract.login)
-  public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
+  public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request, @RealIP() ip: string) {
     return tsRestHandler(authContract.login, async ({ headers }) => {
       const accessToken = headers.authorization.replace('Bearer ', '');
 
       try {
-        const ip = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
         const { userInfo } = await this.authService.verifyAndUpsertUser(accessToken, ip);
         const { sessionCookie, expiresIn } = await this.authService.createSessionCookie(accessToken);
         const { emailVerified } = await admin.auth().getUser(userInfo.uid);

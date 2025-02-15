@@ -14,6 +14,7 @@ import { OfferModule } from './modules/offer/offer.module';
 import { TaskModule } from './modules/task/task.module';
 import { RequestsLogs } from './modules/requestsLogs/entities/requestsLogs.entity';
 import { RequestsLogsModule } from './modules/requestsLogs/requestsLogs.module';
+import { SteamModule } from './modules/steam/steam.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { RequestsLogsModule } from './modules/requestsLogs/requestsLogs.module';
     TypeOrmModule.forFeature([User, Offer, RequestsLogs]),
     UserModule,
     AuthModule,
+    SteamModule,
     OfferModule,
     TaskModule,
     RequestsLogsModule,
