@@ -32,7 +32,7 @@ export class AuthService {
         avatarUrl: decodedToken.picture,
         createdAt: new Date(),
         signUpCountryCode: country,
-        referralLink: `${process.env.REFERALL_URI}${decodedToken.uid}`,
+        referralLink: `${process.env.CLIENT_URI}/r/${decodedToken.uid}`,
         private: false,
       });
     } else {
