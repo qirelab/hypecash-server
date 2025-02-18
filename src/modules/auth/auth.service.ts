@@ -21,7 +21,7 @@ export class AuthService {
     userInfo: User;
   }> {
     const decodedToken = await admin.auth().verifyIdToken(accessToken);
-    const lookup = geoip.lookup('37.45.249.230');
+    const lookup = geoip.lookup(ip);
     let userInfo = await this.userService.findOne({ uid: decodedToken.uid });
     if (!userInfo) {
       userInfo = await this.userService.create({
