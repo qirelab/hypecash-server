@@ -1,4 +1,4 @@
-import { TaskWithUserStatus } from "@/modules/task/types/task.type";
+import { TaskWithUserStatus } from '@/modules/task/types/task.type';
 
 export interface OfferWithTasks {
   id: string;

@@ -1,5 +1,5 @@
 export interface SteamProfileResult {
-  provider: "steam",
+  provider: 'steam',
   _json: any,
   id: string,
   displayName: string,
