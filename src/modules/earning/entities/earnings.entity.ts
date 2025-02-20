@@ -1,15 +1,15 @@
 import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
 
-@Entity('rewards')
-export class Reward {
+@Entity('earnings')
+export class Earning {
   @ObjectIdColumn()
   id: ObjectId;
 
-  @ObjectIdColumn()
-  userId: ObjectId;
+  @Column()
+  userId: string;
 
-  @ObjectIdColumn()
-  taskId: ObjectId;
+  @Column()
+  taskId: string;
 
   @Column()
   rewardAmount: number;
