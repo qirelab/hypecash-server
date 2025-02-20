@@ -12,8 +12,7 @@ export class ReviewController {
   @Get()
   @UsePipes(new ValidationPipe({ transform: true }))
   async getReviews(@Query() query: ReviewQueryDto): Promise<{ total: number; data: Review[] }> {
-    const limit = query.limit || 10;
-    const offset = query.offset || 0;
+    const { limit, offset } = query;
     return await this.reviewService.findAll(limit, offset);
   }
 }

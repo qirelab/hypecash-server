@@ -13,7 +13,8 @@ export class ReviewService {
   async findAll(limit: number, offset: number): Promise<{ total: number; data: Review[] }> {
     const [reviews, total] = await this.reviewRepository.findAndCount({
       skip: offset,
-      take: limit
+      take: limit,
+      order: { rating: 'DESC' },
     });
 
     return { total, data: reviews };

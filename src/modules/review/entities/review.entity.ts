@@ -12,6 +12,9 @@ export class Review {
   text: string;
 
   @Column()
+  rating: number;
+
+  @Column()
   author: string;
 
   @Column({ default: new Date() })
