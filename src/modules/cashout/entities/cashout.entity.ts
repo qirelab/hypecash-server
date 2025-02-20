@@ -12,5 +12,8 @@ export class Cashout {
   amount: number;
 
   @Column()
+  method: string;
+
+  @Column()
   completedAt: Date;
 }
