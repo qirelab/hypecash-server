@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { admin } from '../auth/firebase-admin.module';
@@ -42,7 +42,7 @@ export class UserService {
         referralLink: updateData.referralLink,
       });
       if (userWithReferralLink) {
-        throw new BadRequestException('Value is already in use');
+        throw new ConflictException('Value is already in use');
       }
     }
     await admin.auth().updateUser(uid, {
