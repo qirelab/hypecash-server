@@ -129,7 +129,12 @@ export class AuthController {
     return tsRestHandler(authContract.logout, async () => {
       try {
         await this.authService.revokeToken(req.cookies.session);
-        res.clearCookie('session');
+        console.log(req.cookies);
+        res.clearCookie('session', {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        });
         return {
           status: HttpStatus.OK,
           body: null,
