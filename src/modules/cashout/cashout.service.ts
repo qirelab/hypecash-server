@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { UserService } from '@/modules/user/user.service';
 import { Cashout } from './entities/cashout.entity';
+import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 
 @Injectable()
 export class CashoutService {
@@ -10,7 +11,18 @@ export class CashoutService {
     @InjectRepository(Cashout)
     private readonly cashoutRepository: Repository<Cashout>,
     private readonly userService: UserService,
+    private readonly notificationsGateway: NotificationsGateway,
   ) { }
+
+  async findAll(limit: number, offset: number): Promise<{ total: number; data: Cashout[] }> {
+    const [reviews, total] = await this.cashoutRepository.findAndCount({
+      skip: offset,
+      take: limit,
+      order: { completedAt: 'DESC' },
+    });
+
+    return { total, data: reviews };
+  }
 
   async getCashoutsCountYesterday(): Promise<number> {
     const now = new Date();
@@ -38,7 +50,7 @@ export class CashoutService {
 
     for (const user of users) {
       const firstCashout = await this.cashoutRepository.findOne({
-        where: { userId: user.id },
+        where: { userId: user.uid },
         order: { completedAt: 'ASC' },
       });
 
@@ -50,5 +62,20 @@ export class CashoutService {
     }
 
     return count > 0 ? totalTime / count : 0;
+  }
+
+  async create(cashoutData: Partial<Cashout>): Promise<Cashout> {
+    const newCashout = this.cashoutRepository.create(cashoutData);
+    await this.cashoutRepository.save(newCashout);
+    const user = await this.userService.findOne({ uid: cashoutData.userId });
+    this.notificationsGateway.sendCashoutNotification({
+      id: newCashout.id.toString(),
+      amount: newCashout.amount,
+      method: newCashout.method,
+      completedAt: newCashout.completedAt,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+    });
+    return newCashout;
   }
 }

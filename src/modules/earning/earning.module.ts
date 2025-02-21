@@ -7,9 +7,10 @@ import { UserModule } from '@/modules/user/user.module';
 import { Earning } from './entities/earnings.entity';
 import { EarningService } from './earning.service';
 import { EarningController } from './earning.controller';
+import { NotificationModule } from '@/notification/notification.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Earning, Cashout]), CashoutModule, UserModule],
+  imports: [TypeOrmModule.forFeature([Earning, Cashout]), CashoutModule, UserModule, NotificationModule],
   providers: [EarningService, CashoutService],
   controllers: [EarningController],
   exports: [EarningService],

@@ -1,7 +1,7 @@
 import { Controller, Get, Query, UsePipes, ValidationPipe } from '@nestjs/common';
 import { ReviewService } from './review.service';
 import { Review } from './entities/review.entity';
-import { ReviewQueryDto } from './dtos/ReviewQuery.dto';
+import { QueryDto } from './dtos/Query.dto';
 
 @Controller('reviews')
 export class ReviewController {
@@ -11,7 +11,7 @@ export class ReviewController {
 
   @Get()
   @UsePipes(new ValidationPipe({ transform: true }))
-  async getReviews(@Query() query: ReviewQueryDto): Promise<{ total: number; data: Review[] }> {
+  async getReviews(@Query() query: QueryDto): Promise<{ total: number; data: Review[] }> {
     const { limit, offset } = query;
     return await this.reviewService.findAll(limit, offset);
   }

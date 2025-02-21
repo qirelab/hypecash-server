@@ -5,8 +5,8 @@ export class Cashout {
   @ObjectIdColumn()
   id: ObjectId;
 
-  @ObjectIdColumn()
-  userId: ObjectId;
+  @Column()
+  userId: string;
 
   @Column()
   amount: number;
