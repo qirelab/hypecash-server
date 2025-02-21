@@ -44,7 +44,7 @@ export class FirebaseAuthGuardMe implements CanActivate {
     if (!sessionCookie) {
       request.user = null;
       return true;
-    };
+    }
 
     try {
       const decodedClaims = await admin.auth().verifySessionCookie(sessionCookie, true);

@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Query, Req, UseGuards, ValidationPipe } from '@nestjs/common';
 import { ObjectId } from 'mongodb';
-import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard'
+import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard';
 import { TaskService } from '@/modules/task/task.service';
 import { OfferService } from './offer.service';
 import { FindAllParams } from './dtos/FindAllParams.dto';
@@ -10,7 +10,7 @@ import { OfferWithTasks } from './types/offer.type';
 export class OfferController {
   constructor(
     private readonly offerService: OfferService,
-    private readonly taskService: TaskService
+    private readonly taskService: TaskService,
   ) {}
 
   @Get()

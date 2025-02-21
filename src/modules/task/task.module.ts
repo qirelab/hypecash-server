@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UserTask } from '@/modules/userTask/entities/usertask.entity'
+import { UserTask } from '@/modules/userTask/entities/usertask.entity';
 import { TaskService } from './task.service';
 import { Task } from './entities/task.entity';
 

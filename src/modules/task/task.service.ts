@@ -33,12 +33,12 @@ export class TaskService {
 
   async findTasksWithUserStatus(userUid: string, offerId: number): Promise<TaskWithUserStatus[]> {
     const tasks = await this.taskRepository.find({ where: { offerId } });
-  
+
     const taskIds = tasks.map(task => task.id);
-    const userTasks = await this.userTaskRepository.find({ 
-      where: { userUid, taskId: In(taskIds) }
+    const userTasks = await this.userTaskRepository.find({
+      where: { userUid, taskId: In(taskIds) },
     });
-  
+
     return tasks.map(task => {
       const userTask = userTasks.find(ut => ut.taskId.toString() === task.id.toString());
       return {

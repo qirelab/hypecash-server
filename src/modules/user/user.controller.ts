@@ -1,4 +1,7 @@
-import { Controller, Get, Body, Delete, Patch, Param, Res, UseGuards, Req, ForbiddenException, Post, BadRequestException, Ip } from '@nestjs/common';
+import {
+  Controller, Get, Body, Delete, Patch, Param, Res,
+  UseGuards, Req, ForbiddenException, Post, BadRequestException, Ip,
+} from '@nestjs/common';
 import { type Response } from 'express';
 import { APP_CONSTANTS } from '@/constants';
 import { EmailService } from '@/modules/email/email.service';
