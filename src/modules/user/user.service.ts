@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { admin } from '../auth/firebase-admin.module';
@@ -36,6 +36,14 @@ export class UserService {
     const existingUser = await this.userRepository.findOneBy({ uid });
     if (!existingUser) {
       throw new NotFoundException(`User with uid ${uid} not found`);
+    }
+    if (updateData.referralLink) {
+      const userWithReferralLink = await this.userRepository.findOneBy({
+        referralLink: updateData.referralLink,
+      });
+      if (userWithReferralLink) {
+        throw new ConflictException('Value is already in use');
+      }
     }
     await admin.auth().updateUser(uid, {
       ...updateData,
