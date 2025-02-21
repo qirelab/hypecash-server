@@ -14,7 +14,6 @@ export class OfferController {
   ) {}
 
   @Get()
-  @UseGuards(FirebaseAuthGuard)
   async getOffers(@Query(new ValidationPipe({ transform: true })) query: FindAllParams) {
     return await this.offerService.findAll(query);
   }

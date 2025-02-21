@@ -15,6 +15,11 @@ import { TaskModule } from './modules/task/task.module';
 import { RequestsLogs } from './modules/requestsLogs/entities/requestsLogs.entity';
 import { RequestsLogsModule } from './modules/requestsLogs/requestsLogs.module';
 import { SteamModule } from './modules/steam/steam.module';
+import { EarningModule } from './modules/earning/earning.module';
+import { CashoutModule } from './modules/cashout/cashout.module';
+import { Earning } from './modules/earning/entities/earnings.entity';
+import { Cashout } from './modules/cashout/entities/cashout.entity';
+import { ReviewModule } from './modules/review/review.module';
 
 @Module({
   imports: [
@@ -23,13 +28,16 @@ import { SteamModule } from './modules/steam/steam.module';
       serveRoot: '/public/',
     }),
     DatabaseModule,
-    TypeOrmModule.forFeature([User, Offer, RequestsLogs]),
+    TypeOrmModule.forFeature([User, Offer, RequestsLogs, Earning, Cashout]),
     UserModule,
     AuthModule,
     SteamModule,
     OfferModule,
     TaskModule,
     RequestsLogsModule,
+    EarningModule,
+    CashoutModule,
+    ReviewModule,
     MailerModule.forRoot({
       transport: {
         service: 'gmail',
