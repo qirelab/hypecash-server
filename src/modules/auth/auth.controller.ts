@@ -130,11 +130,7 @@ export class AuthController {
       try {
         await this.authService.revokeToken(req.cookies.session);
         console.log(req.cookies);
-        res.clearCookie('session', {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-        });
+        res.clearCookie('session');
         return {
           status: HttpStatus.OK,
           body: null,
