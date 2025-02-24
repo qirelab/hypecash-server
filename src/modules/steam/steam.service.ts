@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import passport from 'passport';
-import * as SteamStrategy from 'passport-steam';
+import SteamStrategy from 'passport-steam';
 import { ConfigService } from '@nestjs/config';
 import { UserRecord } from 'firebase-admin/auth';
 import { admin } from '../auth/firebase-admin.module';

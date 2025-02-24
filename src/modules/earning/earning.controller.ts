@@ -15,7 +15,7 @@ export class EarningController {
     const averageTime = await this.cashoutService.getAverageTimeToFirstCashout();
     const averageEarningYesterday = await this.earningService.getEarningsYesterday();
     const cashoutsYesterday = await this.cashoutService.getCashoutsCountYesterday();
-    const total = await this.earningService.getTotalEarnings()
+    const total = await this.earningService.getTotalEarnings();
     return {
       averageTime: averageTime,
       averageEarningYesterday: averageEarningYesterday,

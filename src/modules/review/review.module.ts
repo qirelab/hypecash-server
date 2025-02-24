@@ -5,7 +5,7 @@ import { ReviewService } from './review.service';
 import { ReviewController } from './review.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Review]),],
+  imports: [TypeOrmModule.forFeature([Review])],
   providers: [ReviewService],
   controllers: [ReviewController],
 })

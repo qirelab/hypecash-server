@@ -31,7 +31,7 @@ export class AuthService {
         prevLoginAt: new Date(),
         avatarUrl: decodedToken.picture,
         createdAt: new Date(),
-        signUpCountryCode: lookup.country || 'BY',
+        signUpCountryCode: lookup?.country || 'BY',
         referralLink: `${process.env.CLIENT_URI}/r/${decodedToken.uid}`,
         private: false,
       });
