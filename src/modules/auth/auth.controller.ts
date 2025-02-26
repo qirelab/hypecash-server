@@ -1,10 +1,10 @@
 import { BadRequestException, Controller, Get, HttpStatus, Ip, Logger, Req, Res, UseGuards } from '@nestjs/common';
 import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { type Response, type Request } from 'express';
+import { RealIP } from 'nestjs-real-ip';
 import { APP_CONSTANTS } from '@/constants';
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { authContract } from '@/api-contracts';
-import { RealIP } from 'nestjs-real-ip';
 import { FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
 import { admin } from './firebase-admin.module';
 import { AuthService } from './auth.service';
@@ -57,7 +57,7 @@ export class AuthController {
           return {
             status: HttpStatus.UNAUTHORIZED,
             body: {
-              message: "You're not authorized to access this resource",
+              message: 'You\'re not authorized to access this resource',
             },
           };
         }
@@ -129,6 +129,7 @@ export class AuthController {
     return tsRestHandler(authContract.logout, async () => {
       try {
         await this.authService.revokeToken(req.cookies.session);
+        console.log(req.cookies);
         res.clearCookie('session');
         return {
           status: HttpStatus.OK,

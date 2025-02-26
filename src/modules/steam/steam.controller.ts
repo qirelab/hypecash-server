@@ -1,10 +1,10 @@
-import { Controller, Get, Req, Res, Query } from '@nestjs/common';
+import { Controller, Get, Req, Res } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { SteamService } from './steam.service';
-import * as passport from 'passport';
-import { admin } from '../auth/firebase-admin.module';
+import passport from 'passport';
 import { UserRecord } from 'firebase-admin/auth';
 import { ConfigService } from '@nestjs/config';
+import { admin } from '../auth/firebase-admin.module';
+import { SteamService } from './steam.service';
 
 @Controller('auth/steam')
 export class SteamController {
@@ -28,7 +28,7 @@ export class SteamController {
         res.redirect(`${clientRealm}/?token=failed`);
         return;
       }
-      
+
       const token = await this.createFirebaseToken(user);
       res.redirect(`${clientRealm}/?token=${token}`);
     })(req, res);

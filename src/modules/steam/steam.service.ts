@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import * as passport from 'passport';
-import * as SteamStrategy from 'passport-steam';
+import passport from 'passport';
+import SteamStrategy from 'passport-steam';
 import { ConfigService } from '@nestjs/config';
+import { UserRecord } from 'firebase-admin/auth';
 import { admin } from '../auth/firebase-admin.module';
 import { SteamProfileResult } from './types/steam.type';
-import { UserRecord } from 'firebase-admin/auth';
 
 @Injectable()
 export class SteamService {
@@ -31,26 +31,26 @@ export class SteamService {
     const { id: steamId, displayName, photos, _json: steamData } = profile;
     const serverRealm = this.configService.get<string>('SERVER_REALM') ?? 'http://localhost:4000';
     const defaultAvatar = photos[2]?.value || `${serverRealm}/public/images/steam-default.jpg`;
-  
+
     const profileQuery = admin.database()
-      .ref("profiles")
-      .orderByChild("steam/steamid")
+      .ref('profiles')
+      .orderByChild('steam/steamid')
       .equalTo(steamId.toString());
-    const firebaseProfiles = (await profileQuery.once("value")).val();
-  
+    const firebaseProfiles = (await profileQuery.once('value')).val();
+
     let existingUserId: string;
     if (firebaseProfiles && Object.keys(firebaseProfiles).length > 0) {
       existingUserId = Object.keys(firebaseProfiles)[0];
     }
     let firebaseUser = existingUserId && await admin.auth().getUser(existingUserId);
-  
+
     if (!firebaseUser) {
       firebaseUser = await admin.auth().createUser({
         emailVerified: false,
         email: `${steamId}@steam.com`,
         displayName,
         photoURL: defaultAvatar,
-        disabled: false
+        disabled: false,
       });
     } else {
       firebaseUser = await admin.auth().updateUser(existingUserId, {
@@ -64,7 +64,7 @@ export class SteamService {
       photoURL: defaultAvatar,
       steam: steamData,
     });
-  
+
     return firebaseUser;
-  }  
+  }
 }

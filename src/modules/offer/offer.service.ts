@@ -25,7 +25,7 @@ export class OfferService {
     @InjectRepository(Offer)
     private readonly offerRepository: Repository<Offer>,
     private readonly taskService: TaskService,
-  ) {}
+  ) { }
 
   async findOfferByGameId(gameId: number): Promise<Offer | null> {
     return await this.offerRepository.findOne({ where: { gameId } });
@@ -40,7 +40,7 @@ export class OfferService {
     if (exists) {
       return null;
     }
-    const offer = this.offerRepository.create({...offerData, popularity: 4.3});  //TODO: It should be replaced after the logic is developed
+    const offer = this.offerRepository.create({ ...offerData, popularity: 4.3 });  //TODO: It should be replaced after the logic is developed
     return await this.offerRepository.save(offer);
   }
 
@@ -143,27 +143,29 @@ export class OfferService {
       const response = await fetch(url, options);
       const data = await response.json();
       const offers = data.data.offers;
-      const transformedOffers = offers.map(
-        ({ id, anchor, events, icon, requirements, description, device_targeting: { operating_systems, platforms }, is_game, click_url }) => ({
-          gameId: parseInt(id) || 0,
-          name: anchor,
-          price: events.reduce((total, { points = 0 }) => total + Number(points), 0),
-          image: icon,
-          description: description,
-          isAndroid: operating_systems.some(({ name }) => name === 'android'),
-          isIos: operating_systems.some(({ name }) => name === 'ios'),
-          isDesktop: platforms.some(({ name }) => name === 'desktop'),
-          type: is_game ? 'game' : 'other',
-          gameUrl: click_url,
-          requirements: requirements,
-          partner: 'Bitlabs',
-          tasks: events.map(({ id: taskId, name, points = 0 }) => ({
-            taskId: taskId,
-            offerId: id,
-            price: Number(points),
-            description: name || '',
-          })),
-        }),
+      const transformedOffers = offers.map(({
+        id, anchor, events, icon, requirements, description,
+        device_targeting: { operating_systems, platforms }, is_game, click_url,
+      }) => ({
+        gameId: parseInt(id) || 0,
+        name: anchor,
+        price: events.reduce((total, { points = 0 }) => total + Number(points), 0),
+        image: icon,
+        description: description,
+        isAndroid: operating_systems.some(({ name }) => name === 'android'),
+        isIos: operating_systems.some(({ name }) => name === 'ios'),
+        isDesktop: platforms.some(({ name }) => name === 'desktop'),
+        type: is_game ? 'game' : 'other',
+        gameUrl: click_url,
+        requirements: requirements,
+        partner: 'Bitlabs',
+        tasks: events.map(({ id: taskId, name, points = 0 }) => ({
+          taskId: taskId,
+          offerId: id,
+          price: Number(points),
+          description: name || '',
+        })),
+      }),
       );
       for (const offerData of transformedOffers) {
         await this.create(offerData);
