@@ -4,10 +4,10 @@ import { CashoutService } from '@/modules/cashout/cashout.service';
 import { CashoutModule } from '@/modules/cashout/cashout.module';
 import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 import { UserModule } from '@/modules/user/user.module';
+import { NotificationModule } from '@/notification/notification.module';
 import { Earning } from './entities/earnings.entity';
 import { EarningService } from './earning.service';
 import { EarningController } from './earning.controller';
-import { NotificationModule } from '@/notification/notification.module';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Earning, Cashout]), CashoutModule, UserModule, NotificationModule],

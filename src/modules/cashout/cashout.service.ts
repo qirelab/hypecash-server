@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { UserService } from '@/modules/user/user.service';
-import { Cashout } from './entities/cashout.entity';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
+import { Cashout } from './entities/cashout.entity';
 import { CashoutWithUser } from './types/cashout.type';
 
 @Injectable()
@@ -29,7 +29,7 @@ export class CashoutService {
       completedAt: new Date(cashout.completedAt),
       name: cashout.user!.name,
       avatarUrl: cashout.user!.avatarUrl || '',
-    }));;
+    }));
   }
 
   async getCashoutsCountYesterday(): Promise<number> {

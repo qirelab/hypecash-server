@@ -1,5 +1,5 @@
-import { User } from '@/modules/user/entities/user.entity';
 import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
+import { User } from '@/modules/user/entities/user.entity';
 
 @Entity('cashouts')
 export class Cashout {
@@ -18,6 +18,6 @@ export class Cashout {
   @Column()
   completedAt: Date;
 
-  @Column((type) => User)
+  @Column(() => User)
   user: User;
 }

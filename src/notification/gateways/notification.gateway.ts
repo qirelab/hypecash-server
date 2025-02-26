@@ -1,6 +1,6 @@
-import { CashoutWithUser } from '@/modules/cashout/types/cashout.type';
 import { WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Server } from 'socket.io';
+import { CashoutWithUser } from '@/modules/cashout/types/cashout.type';
 
 @WebSocketGateway({ cors: true })
 export class NotificationsGateway {
