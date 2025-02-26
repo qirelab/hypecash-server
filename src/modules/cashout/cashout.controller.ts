@@ -1,7 +1,7 @@
-import { Controller, Get, Param, Query, Req, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Controller, Get, Query, UsePipes, ValidationPipe } from '@nestjs/common';
 import { CashoutService } from './cashout.service';
-import { Cashout } from './entities/cashout.entity';
 import { QueryDto } from '../review/dtos/Query.dto';
+import { CashoutWithUser } from './types/cashout.type';
 
 @Controller('cashouts')
 export class CashoutController {
@@ -11,7 +11,7 @@ export class CashoutController {
 
   @Get()
   @UsePipes(new ValidationPipe({ transform: true }))
-  async getCashouts(@Query() query: QueryDto): Promise<{ total: number; data: Cashout[] }> {
+  async getCashouts(@Query() query: QueryDto): Promise<CashoutWithUser[]> {
     const { limit, offset } = query;
     return await this.cashoutService.findAll(limit, offset);
   }

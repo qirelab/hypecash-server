@@ -7,6 +7,7 @@ import { Cashout } from './entities/cashout.entity';
 import { CashoutService } from './cashout.service';
 import { CashoutController } from './cashout.controller';
 import { NotificationModule } from '@/notification/notification.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Cashout, User]), UserModule, NotificationModule],

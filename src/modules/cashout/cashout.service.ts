@@ -4,6 +4,7 @@ import { Between, Repository } from 'typeorm';
 import { UserService } from '@/modules/user/user.service';
 import { Cashout } from './entities/cashout.entity';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
+import { CashoutWithUser } from './types/cashout.type';
 
 @Injectable()
 export class CashoutService {
@@ -14,14 +15,21 @@ export class CashoutService {
     private readonly notificationsGateway: NotificationsGateway,
   ) { }
 
-  async findAll(limit: number, offset: number): Promise<{ total: number; data: Cashout[] }> {
-    const [reviews, total] = await this.cashoutRepository.findAndCount({
+  async findAll(limit: number, offset: number): Promise<CashoutWithUser[]> {
+    const cashouts = await this.cashoutRepository.find({
       skip: offset,
       take: limit,
       order: { completedAt: 'DESC' },
     });
 
-    return { total, data: reviews };
+    return cashouts.map(cashout => ({
+      id: cashout.id.toString(),
+      amount: cashout.amount,
+      method: cashout.method,
+      completedAt: new Date(cashout.completedAt),
+      name: cashout.user!.name,
+      avatarUrl: cashout.user!.avatarUrl || '',
+    }));;
   }
 
   async getCashoutsCountYesterday(): Promise<number> {
@@ -65,9 +73,9 @@ export class CashoutService {
   }
 
   async create(cashoutData: Partial<Cashout>): Promise<Cashout> {
-    const newCashout = this.cashoutRepository.create(cashoutData);
-    await this.cashoutRepository.save(newCashout);
     const user = await this.userService.findOne({ uid: cashoutData.userId });
+    const newCashout = this.cashoutRepository.create({ ...cashoutData, user: user });
+    await this.cashoutRepository.save(newCashout);
     this.notificationsGateway.sendCashoutNotification({
       id: newCashout.id.toString(),
       amount: newCashout.amount,
