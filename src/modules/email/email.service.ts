@@ -3,7 +3,10 @@ import { MailerService } from '@nestjs-modules/mailer';
 
 @Injectable()
 export class EmailService {
-  constructor(private readonly mailerService: MailerService) {}
+  private readonly domain: string;
+  constructor(private readonly mailerService: MailerService) {
+    this.domain = process.env.SERVER_DEFAULT_URI;
+  }
 
   async sendVerificationEmail(email: string, verificationLink: string) {
     await this.mailerService.sendMail({
@@ -12,6 +15,9 @@ export class EmailService {
       template: './email-verification',
       context: {
         verificationLink,
+        logoUrl: `${this.domain}/public/logo.png`,
+        starsUrl: `${this.domain}/public/stars.png`,
+        trustpilotUrl: `${this.domain}/public/trustpilot.png`,
       },
     });
   }
@@ -24,6 +30,9 @@ export class EmailService {
       context: {
         resetLink,
         username,
+        logoUrl: `${this.domain}/public/logo.png`,
+        starsUrl: `${this.domain}/public/stars.png`,
+        trustpilotUrl: `${this.domain}/public/trustpilot.png`,
       },
     });
   }

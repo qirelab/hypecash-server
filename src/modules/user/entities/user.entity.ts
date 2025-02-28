@@ -33,4 +33,7 @@ export class User {
 
   @Column()
   referralLink: string;
+
+  @Column({ default: false })
+  promoEmailsOn: boolean;
 }
