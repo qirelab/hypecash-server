@@ -37,7 +37,11 @@ export class UserController {
   async deleteUser(@Req() req: ReqWithUser, @Param('id') id: string, @Res() res: Response): Promise<void> {
     if (req.user.uid !== id) throw new ForbiddenException();
     const deletedUser = await this.userService.delete(id);
-    res.clearCookie('session').status(200).json(deletedUser);
+    res.clearCookie('session', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    }).status(200).json(deletedUser);
   }
 
   @Post('send-verification')
