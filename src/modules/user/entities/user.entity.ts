@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb';
-import { Entity, Column, ObjectIdColumn, Unique } from 'typeorm';
+import { Entity, Column, ObjectIdColumn } from 'typeorm';
 
 @Entity('users')
 export class User {
