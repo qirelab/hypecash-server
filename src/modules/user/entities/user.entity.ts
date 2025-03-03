@@ -2,7 +2,6 @@ import { ObjectId } from 'mongodb';
 import { Entity, Column, ObjectIdColumn, Unique } from 'typeorm';
 
 @Entity('users')
-@Unique(['referralLink'])
 export class User {
   @ObjectIdColumn()
   id: ObjectId;
