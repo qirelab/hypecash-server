@@ -20,6 +20,7 @@ import { CashoutModule } from './modules/cashout/cashout.module';
 import { Earning } from './modules/earning/entities/earnings.entity';
 import { Cashout } from './modules/cashout/entities/cashout.entity';
 import { ReviewModule } from './modules/review/review.module';
+import { NotificationModule } from './notification/notification.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { ReviewModule } from './modules/review/review.module';
     EarningModule,
     CashoutModule,
     ReviewModule,
+    NotificationModule,
     MailerModule.forRoot({
       transport: {
         service: 'gmail',
@@ -58,6 +60,6 @@ import { ReviewModule } from './modules/review/review.module';
       },
     }),
   ],
-  providers: [SeleniumService],
+  providers: [SeleniumService, NotificationModule],
 })
 export class AppModule { }

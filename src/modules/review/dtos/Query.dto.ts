@@ -1,7 +1,7 @@
 import { IsInt, Min, IsOptional } from 'class-validator';
 import { Transform } from 'class-transformer';
 
-export class ReviewQueryDto {
+export class QueryDto {
   @IsOptional()
   @Transform(({ value }) => parseInt(value, 10))
   @IsInt()

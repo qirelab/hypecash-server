@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { UserService } from '@/modules/user/user.service';
+import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { Cashout } from './entities/cashout.entity';
+import { CashoutWithUser } from './types/cashout.type';
 
 @Injectable()
 export class CashoutService {
@@ -10,7 +12,25 @@ export class CashoutService {
     @InjectRepository(Cashout)
     private readonly cashoutRepository: Repository<Cashout>,
     private readonly userService: UserService,
+    private readonly notificationsGateway: NotificationsGateway,
   ) { }
+
+  async findAll(limit: number, offset: number): Promise<CashoutWithUser[]> {
+    const cashouts = await this.cashoutRepository.find({
+      skip: offset,
+      take: limit,
+      order: { completedAt: 'DESC' },
+    });
+
+    return cashouts.map(cashout => ({
+      id: cashout.id.toString(),
+      amount: cashout.amount,
+      method: cashout.method,
+      completedAt: new Date(cashout.completedAt),
+      name: cashout.user!.name,
+      avatarUrl: cashout.user!.avatarUrl || '',
+    }));
+  }
 
   async getCashoutsCountYesterday(): Promise<number> {
     const now = new Date();
@@ -38,7 +58,7 @@ export class CashoutService {
 
     for (const user of users) {
       const firstCashout = await this.cashoutRepository.findOne({
-        where: { userId: user.id },
+        where: { userId: user.uid },
         order: { completedAt: 'ASC' },
       });
 
@@ -50,5 +70,20 @@ export class CashoutService {
     }
 
     return count > 0 ? totalTime / count : 0;
+  }
+
+  async create(cashoutData: Partial<Cashout>): Promise<Cashout> {
+    const user = await this.userService.findOne({ uid: cashoutData.userId });
+    const newCashout = this.cashoutRepository.create({ ...cashoutData, user: user });
+    await this.cashoutRepository.save(newCashout);
+    this.notificationsGateway.sendCashoutNotification({
+      id: newCashout.id.toString(),
+      amount: newCashout.amount,
+      method: newCashout.method,
+      completedAt: newCashout.completedAt,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+    });
+    return newCashout;
   }
 }
