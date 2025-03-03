@@ -22,6 +22,7 @@ export class AuthService {
   }> {
     const decodedToken = await admin.auth().verifyIdToken(accessToken);
     const lookup = geoip.lookup(ip);
+    const avatar = this.getAvatarSize(decodedToken.picture, decodedToken.firebase.sign_in_provider);
     let userInfo = await this.userService.findOne({ uid: decodedToken.uid });
     if (!userInfo) {
       userInfo = await this.userService.create({
@@ -29,7 +30,7 @@ export class AuthService {
         email: decodedToken.email,
         name: decodedToken.name || decodedToken.email.split('@')[0],
         prevLoginAt: new Date(),
-        avatarUrl: decodedToken.picture,
+        avatarUrl: avatar,
         createdAt: new Date(),
         signUpCountryCode: lookup?.country || 'BY',
         referralLink: `${process.env.CLIENT_URI}/r/${decodedToken.uid}`,
@@ -39,7 +40,7 @@ export class AuthService {
       userInfo = await this.userService.update(userInfo.uid, {
         prevLoginAt: new Date(),
         name: decodedToken.name || userInfo.name,
-        avatarUrl: decodedToken.picture || userInfo.avatarUrl,
+        avatarUrl: avatar || userInfo.avatarUrl,
       });
     }
 
@@ -129,4 +130,11 @@ export class AuthService {
       throw new BadRequestException('reCAPTCHA check failed');
     }
   }
+
+  public getAvatarSize (url: string, provider: string) {
+    if (provider === "google.com") {
+      return url.replace(/=s\d+-c$/, "=s150-c");
+    }
+    return url;
+  };
 }
