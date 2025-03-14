@@ -76,6 +76,11 @@ export class AuthService {
     return userInfo;
   }
 
+  public async createFirebaseToken(uid: string): Promise<string> {
+    const firebaseToken = await admin.auth().createCustomToken(uid);
+    return firebaseToken;
+  }
+
   public async revokeToken(sessionCookie: string): Promise<void> {
     try {
       const decodedClaims = await admin.auth().verifySessionCookie(sessionCookie, true);
@@ -131,10 +136,10 @@ export class AuthService {
     }
   }
 
-  public getAvatarSize (url: string, provider: string) {
-    if (provider === "google.com") {
-      return url.replace(/=s\d+-c$/, "=s150-c");
+  public getAvatarSize(url: string, provider: string) {
+    if (provider === 'google.com') {
+      return url.replace(/=s\d+-c$/, '=s150-c');
     }
     return url;
-  };
+  }
 }

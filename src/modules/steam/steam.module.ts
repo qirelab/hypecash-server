@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
-import { SteamService } from './steam.service';
+import { AuthService } from '../auth/auth.service';
+import { AuthModule } from '../auth/auth.module';
+import { UserModule } from '../user/user.module';
 import { SteamController } from './steam.controller';
+import { SteamService } from './steam.service';
 
 @Module({
-  providers: [SteamService],
+  imports: [AuthModule, UserModule],
+  providers: [SteamService, AuthService],
   controllers: [SteamController],
 })
 export class SteamModule {}

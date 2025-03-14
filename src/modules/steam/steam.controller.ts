@@ -3,14 +3,15 @@ import { Request, Response } from 'express';
 import passport from 'passport';
 import { UserRecord } from 'firebase-admin/auth';
 import { ConfigService } from '@nestjs/config';
-import { admin } from '../auth/firebase-admin.module';
-import { SteamService } from './steam.service';
+import { SteamService } from '@/modules/steam/steam.service';
+import { AuthService } from '@/modules/auth/auth.service';
 
 @Controller('auth/steam')
 export class SteamController {
   constructor(
     private readonly steamService: SteamService,
     private readonly configService: ConfigService,
+    private readonly authService: AuthService,
   ) {
     this.steamService.setupSteamStrategy();
   }
@@ -29,13 +30,8 @@ export class SteamController {
         return;
       }
 
-      const token = await this.createFirebaseToken(user);
+      const token = await this.authService.createFirebaseToken(user.uid);
       res.redirect(`${clientRealm}/?token=${token}`);
     })(req, res);
-  }
-
-  private async createFirebaseToken(user: UserRecord): Promise<string> {
-    const firebaseToken = await admin.auth().createCustomToken(user.uid);
-    return firebaseToken;
   }
 }

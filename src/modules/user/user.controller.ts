@@ -27,9 +27,13 @@ export class UserController {
 
   @Patch(':id')
   @UseGuards(FirebaseAuthGuard)
-  async updateUser(@Req() req: ReqWithUser, @Param('id') id: string, @Body() userData: Partial<User>): Promise<User> {
+  async updateUser(@Req() req: ReqWithUser, @Param('id') id: string, @Body() userData: Partial<User>): Promise<User | string> {
     if (req.user.uid !== id) throw new ForbiddenException();
-    return await this.userService.update(id, userData);
+    const updatedUser = await this.userService.update(id, userData);
+    if (userData.email) {
+      return await this.authService.createFirebaseToken(id);
+    }
+    return { ...updatedUser };
   }
 
   @Delete(':id')
