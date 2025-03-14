@@ -20,4 +20,5 @@ export interface User {
     referralLink: string;
     statistic: UserStatistic;
     emailVerified: boolean;
+    promoEmailsOn: boolean;
 }
