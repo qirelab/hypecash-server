@@ -6,8 +6,8 @@ import { CashoutWithUser } from '@/modules/cashout/types/cashout.type';
   cors: {
     origin: process.env.CLIENT_URI || 'http://localhost:3000',
     methods: ['GET', 'POST'],
-    credentials: true
-  }
+    credentials: true,
+  },
 })
 export class NotificationsGateway {
   @WebSocketServer()
