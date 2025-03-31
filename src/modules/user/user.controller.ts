@@ -10,6 +10,7 @@ import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-a
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
+import { UpdateUserDto } from './dto/user.dto';
 
 @Controller('users')
 export class UserController {
@@ -27,7 +28,7 @@ export class UserController {
 
   @Patch(':id')
   @UseGuards(FirebaseAuthGuard)
-  async updateUser(@Req() req: ReqWithUser, @Param('id') id: string, @Body() userData: Partial<User>): Promise<User | string> {
+  async updateUser(@Req() req: ReqWithUser, @Param('id') id: string, @Body() userData: UpdateUserDto): Promise<User | string> {
     if (req.user.uid !== id) throw new ForbiddenException();
     const updatedUser = await this.userService.update(id, userData);
     if (userData.email) {

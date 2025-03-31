@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { admin } from '../auth/firebase-admin.module';
 import { User } from './entities/user.entity';
+import { UpdateUserDto } from './dto/user.dto';
 
 @Injectable()
 export class UserService {
@@ -32,7 +33,7 @@ export class UserService {
     return await this.userRepository.save(user);
   }
 
-  async update(uid: string, updateData: Partial<User>): Promise<User> {
+  async update(uid: string, updateData: UpdateUserDto): Promise<User> {
     const existingUser = await this.userRepository.findOneBy({ uid });
     if (!existingUser) {
       throw new NotFoundException(`User with uid ${uid} not found`);
