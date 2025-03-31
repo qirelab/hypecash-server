@@ -26,7 +26,7 @@ import { NotificationModule } from './notification/notification.module';
   imports: [
     ServeStaticModule.forRoot({
       rootPath: path.join(__dirname, '..', 'public'),
-      serveRoot: '/public/',
+      serveRoot: '/api/v1/public/',
     }),
     DatabaseModule,
     TypeOrmModule.forFeature([User, Offer, RequestsLogs, Earning, Cashout]),
