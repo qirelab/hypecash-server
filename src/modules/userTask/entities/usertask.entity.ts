@@ -1,3 +1,4 @@
+import { Offer } from '@/modules/offer/entities/offer.entity';
 import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
 
 @Entity('userTasks')
@@ -19,4 +20,7 @@ export class UserTask {
 
   @Column({ default: false })
   rewardReceived: boolean;
+
+  @Column(type => Offer)
+  offer: Offer;
 }

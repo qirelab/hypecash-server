@@ -1,6 +1,7 @@
 import {
   Controller, Get, Body, Delete, Patch, Param, Res,
   UseGuards, Req, ForbiddenException, Post, BadRequestException, Ip,
+  Query,
 } from '@nestjs/common';
 import { type Response } from 'express';
 import { APP_CONSTANTS } from '@/constants';
@@ -11,6 +12,8 @@ import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
+import { OfferShortInfo } from '../offer/types/offer.type';
+import { OfferService } from '../offer/offer.service';
 
 @Controller('users')
 export class UserController {
@@ -19,6 +22,7 @@ export class UserController {
     private readonly emailService: EmailService,
     private readonly authService: AuthService,
     private readonly requestsLogsService: RequestsLogsService,
+    private readonly offerService: OfferService,
   ) { }
 
   @Get()
@@ -79,5 +83,20 @@ export class UserController {
     const verificationLink = await this.authService.generatePasswordResetLink(email);
     await this.emailService.sendResetPasswordEmail(email, verificationLink, user.name);
     return { message: 'Reset password email sent' };
+  }
+
+  @Get('offers')
+  @UseGuards(FirebaseAuthGuard)
+  async getOffers(
+    @Req() req: ReqWithUser,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string
+  ): Promise<{
+    meta: { total: number; offset: number; limit: number };
+    data: OfferShortInfo[];
+  }> {
+    const parsedLimit = limit ? parseInt(limit, 10) : 10;
+    const parsedOffset = offset ? parseInt(offset, 10) : 0;
+    return this.offerService.getUserOffers(req.user.uid, parsedLimit, parsedOffset);
   }
 }

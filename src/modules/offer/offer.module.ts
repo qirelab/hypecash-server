@@ -5,10 +5,12 @@ import { TaskModule } from '@/modules/task/task.module';
 import { OfferService } from './offer.service';
 import { OfferController } from './offer.controller';
 import { Offer } from './entities/offer.entity';
+import { UserTask } from '../userTask/entities/usertask.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Offer]), ScheduleModule.forRoot(), TaskModule],
+  imports: [TypeOrmModule.forFeature([Offer, UserTask]), ScheduleModule.forRoot(), TaskModule],
   controllers: [OfferController],
   providers: [OfferService],
+  exports: [OfferService]
 })
 export class OfferModule {}

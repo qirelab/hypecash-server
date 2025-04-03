@@ -7,9 +7,10 @@ import { AuthService } from '@/modules/auth/auth.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
+import { OfferModule } from '../offer/offer.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, RequestsLogs])],
+  imports: [TypeOrmModule.forFeature([User, RequestsLogs]), OfferModule],
   controllers: [UserController],
   providers: [UserService, EmailService, AuthService, RequestsLogsService],
   exports: [UserService],
