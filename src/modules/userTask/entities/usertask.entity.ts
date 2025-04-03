@@ -1,5 +1,5 @@
-import { Offer } from '@/modules/offer/entities/offer.entity';
 import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
+import { Offer } from '@/modules/offer/entities/offer.entity';
 
 @Entity('userTasks')
 export class UserTask {
@@ -21,6 +21,7 @@ export class UserTask {
   @Column({ default: false })
   rewardReceived: boolean;
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   @Column(type => Offer)
   offer: Offer;
 }

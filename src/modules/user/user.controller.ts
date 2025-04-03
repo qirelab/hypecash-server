@@ -9,11 +9,11 @@ import { EmailService } from '@/modules/email/email.service';
 import { AuthService } from '@/modules/auth/auth.service';
 import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard';
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
+import { OfferShortInfo } from '../offer/types/offer.type';
+import { OfferService } from '../offer/offer.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
-import { OfferShortInfo } from '../offer/types/offer.type';
-import { OfferService } from '../offer/offer.service';
 
 @Controller('users')
 export class UserController {
@@ -90,7 +90,7 @@ export class UserController {
   async getOffers(
     @Req() req: ReqWithUser,
     @Query('limit') limit?: string,
-    @Query('offset') offset?: string
+    @Query('offset') offset?: string,
   ): Promise<{
     meta: { total: number; offset: number; limit: number };
     data: OfferShortInfo[];

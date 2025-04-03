@@ -5,10 +5,10 @@ import { ObjectId } from 'mongodb';
 import { MongoRepository, Repository } from 'typeorm';
 import { TaskService } from '@/modules/task/task.service';
 import { TaskWithUserStatus } from '@/modules/task/types/task.type';
+import { UserTask } from '../userTask/entities/usertask.entity';
 import { Offer } from './entities/offer.entity';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferMainInfo, OfferShortInfo } from './types/offer.type';
-import { UserTask } from '../userTask/entities/usertask.entity';
 
 interface FilterOption {
   $and?: { $or: Partial<Offer>[] }[];
