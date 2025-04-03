@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { type Request } from 'express';
+import { type Request, type Response } from 'express';
 import { admin } from '../firebase-admin.module';
 
 export type ReqWithUser = Request & {
@@ -14,13 +14,21 @@ export type ReqWithUser = Request & {
 export class FirebaseAuthGuard implements CanActivate {
   public async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<ReqWithUser>();
+    const response = context.switchToHttp().getResponse<Response>();
     const sessionCookie = request.cookies.session as string | undefined | null;
 
     if (!sessionCookie) return false;
 
     try {
       const decodedClaims = await admin.auth().verifySessionCookie(sessionCookie, true);
-      if (!decodedClaims.email) return false;
+      if (!decodedClaims.email) {
+        response.clearCookie('session', {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        });
+        return false;
+      }
 
       request.user = {
         email: decodedClaims.email,
@@ -30,6 +38,11 @@ export class FirebaseAuthGuard implements CanActivate {
       return true;
     } catch (error) {
       console.error(error);
+      response.clearCookie('session', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      });
       return false;
     }
   }
@@ -39,8 +52,8 @@ export class FirebaseAuthGuard implements CanActivate {
 export class FirebaseAuthGuardMe implements CanActivate {
   public async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<ReqWithUser>();
+    const response = context.switchToHttp().getResponse<Response>();
     const sessionCookie = request.cookies.session as string | undefined | null;
-
     if (!sessionCookie) {
       request.user = null;
       return true;
@@ -48,7 +61,14 @@ export class FirebaseAuthGuardMe implements CanActivate {
 
     try {
       const decodedClaims = await admin.auth().verifySessionCookie(sessionCookie, true);
-      if (!decodedClaims.email) return false;
+      if (!decodedClaims.email) {
+        response.clearCookie('session', {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        });
+        return false;
+      }
 
       request.user = {
         email: decodedClaims.email,
@@ -58,6 +78,11 @@ export class FirebaseAuthGuardMe implements CanActivate {
       return true;
     } catch (error) {
       console.error(error);
+      response.clearCookie('session', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      });
       return false;
     }
   }
