@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, MongoRepository, Repository } from 'typeorm';
+import { Between, MongoRepository } from 'typeorm';
 import { UserService } from '@/modules/user/user.service';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { Cashout } from './entities/cashout.entity';
@@ -60,45 +60,45 @@ export class CashoutService {
       {
         $match: {
           completedAt: { $exists: true, $ne: null },
-          'user.createdAt': { $exists: true, $ne: null }
-        }
+          'user.createdAt': { $exists: true, $ne: null },
+        },
       },
       {
-        $sort: { userId: 1, completedAt: 1 }
+        $sort: { userId: 1, completedAt: 1 },
       },
       {
         $group: {
-          _id: "$userId",
-          firstCashoutDate: { $first: "$completedAt" },
-          registrationDate: { $first: "$user.createdAt" },
+          _id: '$userId',
+          firstCashoutDate: { $first: '$completedAt' },
+          registrationDate: { $first: '$user.createdAt' },
           timeDiff: {
             $first: {
-              $subtract: ["$completedAt", "$user.createdAt"]
-            }
-          }
-        }
+              $subtract: ['$completedAt', '$user.createdAt'],
+            },
+          },
+        },
       },
       {
         $match: {
-          timeDiff: { $gt: 0 }
-        }
+          timeDiff: { $gt: 0 },
+        },
       },
       {
-        $limit: 10
+        $limit: 10,
       },
       {
         $group: {
           _id: null,
-          avgTime: { $avg: "$timeDiff" },
-          count: { $sum: 1 }
-        }
+          avgTime: { $avg: '$timeDiff' },
+          count: { $sum: 1 },
+        },
       },
       {
-        $limit: 1
-      }
+        $limit: 1,
+      },
     ];
 
-    const [result] = await this.cashoutRepository.aggregate<any>(pipeline).toArray() as unknown as AggregationResult[];
+    const [result] = await this.cashoutRepository.aggregate(pipeline).toArray() as unknown as AggregationResult[];
     return result?.avgTime || 0;
   }
 
