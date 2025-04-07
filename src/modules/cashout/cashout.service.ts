@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Between, MongoRepository, Repository } from 'typeorm';
 import { UserService } from '@/modules/user/user.service';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { Cashout } from './entities/cashout.entity';
@@ -10,7 +10,7 @@ import { CashoutWithUser } from './types/cashout.type';
 export class CashoutService {
   constructor(
     @InjectRepository(Cashout)
-    private readonly cashoutRepository: Repository<Cashout>,
+    private readonly cashoutRepository: MongoRepository<Cashout>,
     private readonly userService: UserService,
     private readonly notificationsGateway: NotificationsGateway,
   ) { }
@@ -50,25 +50,34 @@ export class CashoutService {
   }
 
   async getAverageTimeToFirstCashout(): Promise<number> {
-    const users = await this.userService.findAll();
-    if (users.length === 0) return 0;
-
+    const results = await this.cashoutRepository.aggregate([
+      {
+        $sort: { completedAt: 1 }
+      },
+      {
+        $group: {
+          _id: "$userId",
+          firstCashout: { $first: "$$ROOT" }
+        }
+      },
+      {
+        $replaceRoot: { newRoot: "$firstCashout" }
+      },
+      {
+        $limit: 10
+      }
+    ]).toArray();
     let totalTime = 0;
     let count = 0;
-
-    for (const user of users) {
-      const firstCashout = await this.cashoutRepository.findOne({
-        where: { userId: user.uid },
-        order: { completedAt: 'ASC' },
-      });
-
-      if (firstCashout) {
-        const timeDiff = firstCashout.completedAt.getTime() - user.createdAt.getTime();
+    for (const result of results) {
+      const registrationDate = new Date(result.user.createdAt);
+      const cashoutDate = new Date(result.completedAt);
+      const timeDiff = cashoutDate.getTime() - registrationDate.getTime();
+      if (timeDiff > 0) {
         totalTime += timeDiff;
         count++;
       }
     }
-
     return count > 0 ? totalTime / count : 0;
   }
 
