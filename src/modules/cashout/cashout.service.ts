@@ -6,6 +6,12 @@ import { NotificationsGateway } from '@/notification/gateways/notification.gatew
 import { Cashout } from './entities/cashout.entity';
 import { CashoutWithUser } from './types/cashout.type';
 
+interface AggregationResult {
+  _id: null;
+  avgTime?: number;
+  count?: number;
+}
+
 @Injectable()
 export class CashoutService {
   constructor(
@@ -50,35 +56,50 @@ export class CashoutService {
   }
 
   async getAverageTimeToFirstCashout(): Promise<number> {
-    const results = await this.cashoutRepository.aggregate([
+    const pipeline = [
       {
-        $sort: { completedAt: 1 }
+        $match: {
+          completedAt: { $exists: true, $ne: null },
+          'user.createdAt': { $exists: true, $ne: null }
+        }
+      },
+      {
+        $sort: { userId: 1, completedAt: 1 }
       },
       {
         $group: {
           _id: "$userId",
-          firstCashout: { $first: "$$ROOT" }
+          firstCashoutDate: { $first: "$completedAt" },
+          registrationDate: { $first: "$user.createdAt" },
+          timeDiff: {
+            $first: {
+              $subtract: ["$completedAt", "$user.createdAt"]
+            }
+          }
         }
       },
       {
-        $replaceRoot: { newRoot: "$firstCashout" }
+        $match: {
+          timeDiff: { $gt: 0 }
+        }
       },
       {
         $limit: 10
+      },
+      {
+        $group: {
+          _id: null,
+          avgTime: { $avg: "$timeDiff" },
+          count: { $sum: 1 }
+        }
+      },
+      {
+        $limit: 1
       }
-    ]).toArray();
-    let totalTime = 0;
-    let count = 0;
-    for (const result of results) {
-      const registrationDate = new Date(result.user.createdAt);
-      const cashoutDate = new Date(result.completedAt);
-      const timeDiff = cashoutDate.getTime() - registrationDate.getTime();
-      if (timeDiff > 0) {
-        totalTime += timeDiff;
-        count++;
-      }
-    }
-    return count > 0 ? totalTime / count : 0;
+    ];
+
+    const [result] = await this.cashoutRepository.aggregate<any>(pipeline).toArray() as unknown as AggregationResult[];
+    return result?.avgTime || 0;
   }
 
   async create(cashoutData: Partial<Cashout>): Promise<Cashout> {
