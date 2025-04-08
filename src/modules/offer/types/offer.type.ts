@@ -19,6 +19,12 @@ export interface OfferWithTasks {
   tasks: TaskWithUserStatus[];
 }
 
+export interface OfferShortInfo {
+  id: string;
+  name: string;
+  image: string;
+}
+
 export interface OfferMainInfo {
   id: string;
   name: string;

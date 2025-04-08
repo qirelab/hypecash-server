@@ -2,12 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ObjectId } from 'mongodb';
-import { Repository } from 'typeorm';
+import { MongoRepository, Repository } from 'typeorm';
 import { TaskService } from '@/modules/task/task.service';
 import { TaskWithUserStatus } from '@/modules/task/types/task.type';
+import { UserTask } from '../userTask/entities/usertask.entity';
 import { Offer } from './entities/offer.entity';
 import { FindAllParams } from './dtos/FindAllParams.dto';
-import { OfferMainInfo } from './types/offer.type';
+import { OfferMainInfo, OfferShortInfo } from './types/offer.type';
 
 interface FilterOption {
   $and?: { $or: Partial<Offer>[] }[];
@@ -23,8 +24,10 @@ interface SortOption {
 export class OfferService {
   constructor(
     @InjectRepository(Offer)
-    private readonly offerRepository: Repository<Offer>,
+    private readonly offerRepository: MongoRepository<Offer>,
     private readonly taskService: TaskService,
+    @InjectRepository(UserTask)
+    private readonly userTaskRepository: Repository<UserTask>,
   ) { }
 
   async findOfferByGameId(gameId: number): Promise<Offer | null> {
@@ -116,6 +119,30 @@ export class OfferService {
         limit,
       },
       offers: modifiedOffers,
+    };
+  }
+
+  async getUserOffers(userUid: string, limit: number = 10, offset: number = 0): Promise<{
+    meta: { total: number; offset: number; limit: number };
+    data: OfferShortInfo[];
+  }> {
+    const [userTasks, total] = await this.userTaskRepository.findAndCount({
+      where: { userUid },
+      select: ['offer'],
+      take: limit,
+      skip: offset,
+    });
+    return {
+      meta: {
+        total,
+        limit,
+        offset,
+      },
+      data: userTasks.map(task => ({
+        id: task.offer._id.toString(),
+        name: task.offer.name,
+        image: task.offer.image,
+      })),
     };
   }
 
