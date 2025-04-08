@@ -1,16 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Between, MongoRepository } from 'typeorm';
 import { UserService } from '@/modules/user/user.service';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { Cashout } from './entities/cashout.entity';
 import { CashoutWithUser } from './types/cashout.type';
 
+interface AggregationResult {
+  _id: null;
+  avgTime?: number;
+  count?: number;
+}
+
 @Injectable()
 export class CashoutService {
   constructor(
     @InjectRepository(Cashout)
-    private readonly cashoutRepository: Repository<Cashout>,
+    private readonly cashoutRepository: MongoRepository<Cashout>,
     private readonly userService: UserService,
     private readonly notificationsGateway: NotificationsGateway,
   ) { }
@@ -50,26 +56,50 @@ export class CashoutService {
   }
 
   async getAverageTimeToFirstCashout(): Promise<number> {
-    const users = await this.userService.findAll();
-    if (users.length === 0) return 0;
+    const pipeline = [
+      {
+        $match: {
+          completedAt: { $exists: true, $ne: null },
+          'user.createdAt': { $exists: true, $ne: null },
+        },
+      },
+      {
+        $sort: { userId: 1, completedAt: 1 },
+      },
+      {
+        $group: {
+          _id: '$userId',
+          firstCashoutDate: { $first: '$completedAt' },
+          registrationDate: { $first: '$user.createdAt' },
+          timeDiff: {
+            $first: {
+              $subtract: ['$completedAt', '$user.createdAt'],
+            },
+          },
+        },
+      },
+      {
+        $match: {
+          timeDiff: { $gt: 0 },
+        },
+      },
+      {
+        $limit: 10,
+      },
+      {
+        $group: {
+          _id: null,
+          avgTime: { $avg: '$timeDiff' },
+          count: { $sum: 1 },
+        },
+      },
+      {
+        $limit: 1,
+      },
+    ];
 
-    let totalTime = 0;
-    let count = 0;
-
-    for (const user of users) {
-      const firstCashout = await this.cashoutRepository.findOne({
-        where: { userId: user.uid },
-        order: { completedAt: 'ASC' },
-      });
-
-      if (firstCashout) {
-        const timeDiff = firstCashout.completedAt.getTime() - user.createdAt.getTime();
-        totalTime += timeDiff;
-        count++;
-      }
-    }
-
-    return count > 0 ? totalTime / count : 0;
+    const [result] = await this.cashoutRepository.aggregate(pipeline).toArray() as unknown as AggregationResult[];
+    return result?.avgTime || 0;
   }
 
   async create(cashoutData: Partial<Cashout>): Promise<Cashout> {
