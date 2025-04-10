@@ -2,8 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ObjectId } from 'mongodb';
-import { MongoRepository, Repository } from 'typeorm';
-import { TaskService } from '@/modules/task/task.service';
+import { In, MongoRepository, Not, Repository } from 'typeorm';
 import { TaskWithUserStatus } from '@/modules/task/types/task.type';
 import { UserTask } from '../userTask/entities/usertask.entity';
 import { Offer } from './entities/offer.entity';
@@ -25,13 +24,22 @@ export class OfferService {
   constructor(
     @InjectRepository(Offer)
     private readonly offerRepository: MongoRepository<Offer>,
-    private readonly taskService: TaskService,
     @InjectRepository(UserTask)
     private readonly userTaskRepository: Repository<UserTask>,
   ) { }
+  private isFetching = false;
 
   async findOfferByGameId(gameId: number): Promise<Offer | null> {
     return await this.offerRepository.findOne({ where: { gameId } });
+  }
+
+  async findOffersByGameId(gameIds: number[], partner: string): Promise<Offer[]> {
+    return await this.offerRepository.find({
+      where: {
+        gameId: Not(In(gameIds)),
+        partner: partner,
+      },
+    });
   }
 
   async findOfferById(id: ObjectId): Promise<Offer | null> {
@@ -43,9 +51,14 @@ export class OfferService {
     if (exists) {
       return null;
     }
-    const offer = this.offerRepository.create({ ...offerData, popularity: 4.3 });  //TODO: It should be replaced after the logic is developed
+    const offer = this.offerRepository.create({ ...offerData, tasks: offerData.tasks, popularity: 4.3 });  //TODO: It should be replaced after the logic is developed
     return await this.offerRepository.save(offer);
   }
+
+  async delete(offers: Offer[]): Promise<Offer[]> {
+    return await this.offerRepository.remove(offers);
+  }
+
 
   async findAll({ offset, limit, type, platform, search, sort }: FindAllParams): Promise<{
     meta: { total: number; offset: number; limit: number };
@@ -158,7 +171,11 @@ export class OfferService {
 
   @Cron(CronExpression.EVERY_4_HOURS)
   async fetchAndSaveOffersFromBitlabsAPI(): Promise<void> {
+    if (this.isFetching) {
+      return;
+    }
     try {
+      this.isFetching = true;
       const url = `${process.env.BITLABS_URL}`;
       const options = {
         method: 'GET',
@@ -187,21 +204,25 @@ export class OfferService {
         requirements: requirements,
         partner: 'Bitlabs',
         tasks: events.map(({ id: taskId, name, points = 0 }) => ({
-          taskId: taskId,
+          id: taskId,
           offerId: id,
           price: Number(points),
           description: name || '',
         })),
       }),
       );
+      const receivedGameIds = transformedOffers.map(offer => offer.gameId);
+      const offersToDelete = await this.findOffersByGameId(receivedGameIds, 'Bitlabs');
+      if (offersToDelete.length > 0) {
+        await this.delete(offersToDelete);
+      }
       for (const offerData of transformedOffers) {
         await this.create(offerData);
-        for (const task of offerData.tasks) {
-          await this.taskService.create(task);
-        }
       }
     } catch (error) {
       throw new Error('Error when receiving and saving offers: ' + error.message);
+    } finally {
+      this.isFetching = false;
     }
   }
 }
