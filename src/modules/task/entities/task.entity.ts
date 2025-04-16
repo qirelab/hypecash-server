@@ -1,12 +1,8 @@
-import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
+import { Column } from 'typeorm';
 
-@Entity('tasks')
 export class Task {
-  @ObjectIdColumn()
-  id: ObjectId;
-
   @Column()
-  taskId: string;
+  id: string;
 
   @Column()
   offerId: number;

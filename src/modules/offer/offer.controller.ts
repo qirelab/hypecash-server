@@ -11,7 +11,7 @@ export class OfferController {
   constructor(
     private readonly offerService: OfferService,
     private readonly taskService: TaskService,
-  ) {}
+  ) { }
 
   @Get()
   async getOffers(@Query(new ValidationPipe({ transform: true })) query: FindAllParams) {
@@ -23,7 +23,7 @@ export class OfferController {
   async getOffer(@Req() req: ReqWithUser, @Param('id') id: string): Promise<OfferWithTasks> {
     const objectId = new ObjectId(id);
     const offer = await this.offerService.findOfferById(objectId);
-    const tasks = await this.taskService.findTasksWithUserStatus(req.user.uid, offer.gameId);
+    const tasks = await this.taskService.findTasksWithUserStatus(req.user.uid, offer.tasks);
     const status = this.offerService.calculateStatus(tasks);
     return {
       id: offer._id.toString(),

@@ -1,4 +1,5 @@
 import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
+import { Task } from '@/modules/task/entities/task.entity';
 
 @Entity('offers')
 export class Offer {
@@ -43,4 +44,7 @@ export class Offer {
 
   @Column()
   gameUrl: string;
+
+  @Column()
+  tasks: Task[];
 }
