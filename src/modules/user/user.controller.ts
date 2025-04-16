@@ -11,6 +11,8 @@ import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-a
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { OfferShortInfo } from '../offer/types/offer.type';
 import { OfferService } from '../offer/offer.service';
+import { CashoutService } from '../cashout/cashout.service';
+import { Cashout } from '../cashout/entities/cashout.entity';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
@@ -23,6 +25,7 @@ export class UserController {
     private readonly authService: AuthService,
     private readonly requestsLogsService: RequestsLogsService,
     private readonly offerService: OfferService,
+    private readonly cashoutService: CashoutService,
   ) { }
 
   @Get()
@@ -98,5 +101,11 @@ export class UserController {
     const parsedLimit = limit ? parseInt(limit, 10) : 10;
     const parsedOffset = offset ? parseInt(offset, 10) : 0;
     return this.offerService.getUserOffers(req.user.uid, parsedLimit, parsedOffset);
+  }
+
+  @Get('cashouts')
+  @UseGuards(FirebaseAuthGuard)
+  async getUserCashout(@Req() req: ReqWithUser): Promise<Cashout[]> {
+    return await this.cashoutService.findAllByUserUID(req.user.uid);
   }
 }
