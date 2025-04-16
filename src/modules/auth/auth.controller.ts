@@ -42,7 +42,7 @@ export class AuthController {
             emailVerified,
             statistic: {
               earnings: {
-                earning: 0,
+                earning: userInfo.balance,
                 referral: 0,
                 last30days: 0,
               },

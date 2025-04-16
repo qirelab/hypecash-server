@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { v4 as uuidv4 } from 'uuid';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, MongoRepository } from 'typeorm';
 import { UserService } from '@/modules/user/user.service';
@@ -103,7 +104,7 @@ export class CashoutService {
   }
 
   async create(cashoutData: Partial<Cashout>): Promise<Cashout> {
-    const user = await this.userService.findOne({ uid: cashoutData.userId });
+    const user = await this.userService.findOne(cashoutData.userId);
     const newCashout = this.cashoutRepository.create({ ...cashoutData, user: user });
     await this.cashoutRepository.save(newCashout);
     this.notificationsGateway.sendCashoutNotification({
@@ -116,4 +117,9 @@ export class CashoutService {
     });
     return newCashout;
   }
+
+  async createGiftCard(): Promise<string> {
+    return 'PAYPAL-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+  }
+
 }

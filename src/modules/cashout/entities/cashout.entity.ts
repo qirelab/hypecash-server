@@ -16,7 +16,7 @@ export class Cashout {
   method: string;
 
   @Column()
-  completedAt: Date;
+  completedAt: Date;  
 
   @Column(() => User)
   user: User;

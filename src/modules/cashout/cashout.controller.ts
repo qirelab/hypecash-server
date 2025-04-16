@@ -1,12 +1,15 @@
-import { Controller, Get, Query, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Redirect, Req, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
 import { QueryDto } from '../review/dtos/Query.dto';
 import { CashoutService } from './cashout.service';
 import { CashoutWithUser } from './types/cashout.type';
+import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
+import { UserService } from '../user/user.service';
 
 @Controller('cashouts')
 export class CashoutController {
   constructor(
     private readonly cashoutService: CashoutService,
+    private readonly userService: UserService,
   ) { }
 
   @Get()
@@ -14,5 +17,21 @@ export class CashoutController {
   async getCashouts(@Query() query: QueryDto): Promise<CashoutWithUser[]> {
     const { limit, offset } = query;
     return await this.cashoutService.findAll(limit, offset);
+  }
+
+  @Post('/paypal')
+  @UseGuards(FirebaseAuthGuard)
+  async withdrawByPaypal(@Req() req: ReqWithUser, @Body() body: { amount: number }): Promise<string> {
+    const { uid } = req.user;
+    const { amount } = body
+    await this.userService.changeBalance(uid, amount);
+    const token = await this.cashoutService.createGiftCard();
+    await this.cashoutService.create({
+      userId: uid,
+      amount: amount,
+      method: 'paypal',
+      completedAt: new Date(),
+    });
+    return token;
   }
 }
