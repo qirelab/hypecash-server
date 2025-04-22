@@ -11,6 +11,8 @@ import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-a
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { OfferShortInfo } from '../offer/types/offer.type';
 import { OfferService } from '../offer/offer.service';
+import { EarningService } from '../earning/earning.service';
+import { UserTask } from '../userTask/entities/usertask.entity';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
@@ -23,6 +25,8 @@ export class UserController {
     private readonly authService: AuthService,
     private readonly requestsLogsService: RequestsLogsService,
     private readonly offerService: OfferService,
+    private readonly earningService: EarningService,
+
   ) { }
 
   @Get()
@@ -99,4 +103,18 @@ export class UserController {
     const parsedOffset = offset ? parseInt(offset, 10) : 0;
     return this.offerService.getUserOffers(req.user.uid, parsedLimit, parsedOffset);
   }
+
+  @Get('earnings')
+  async getFilteredEarnings(
+    @Req() req: ReqWithUser,
+    @Query('status') status?: string,
+    @Query('type') type?: string,
+  ): Promise<UserTask[]> {
+    let earning = [];
+    if (type && type === 'offer') {
+      earning = await this.earningService.getUserEarningsOffers(req.user.uid, status);
+    }
+    return earning;
+  }
+
 }
