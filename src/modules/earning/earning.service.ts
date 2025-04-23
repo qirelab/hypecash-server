@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
+import { PaginatedResponse } from '@/api-contracts';
 import { UserTask } from '../userTask/entities/usertask.entity';
 import { Earning } from './entities/earnings.entity';
 
@@ -39,14 +40,28 @@ export class EarningService {
     return earnings.reduce((sum, earning) => sum + earning.rewardAmount, 0);
   }
 
-  async getUserEarningsOffers(userUid: string, status?: string): Promise<UserTask[]> {
+  async getUserEarningsOffers(
+    userUid: string,
+    status?: string,
+    limit?: number,
+    offset?: number,
+  ): Promise<PaginatedResponse<UserTask>> {
     const where: UserEarningsWhereConditions = { userUid };
     if (status) {
       where.status = status;
     }
-    const userTasks = await this.userTaskRepository.find({
+    const [userTasks, total] = await this.userTaskRepository.findAndCount({
       where,
+      take: limit,
+      skip: offset,
     });
-    return userTasks;
+    return {
+      data: userTasks,
+      meta: {
+        total,
+        limit: limit || userTasks.length,
+        offset: offset || 0,
+      },
+    };
   }
 }

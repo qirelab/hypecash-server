@@ -51,3 +51,12 @@ export const authContract = c.router(
     pathPrefix: '/auth',
   },
 );
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: {
+    total: number;
+    limit: number;
+    offset: number;
+  }
+}

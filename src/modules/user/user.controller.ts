@@ -9,6 +9,7 @@ import { EmailService } from '@/modules/email/email.service';
 import { AuthService } from '@/modules/auth/auth.service';
 import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard';
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
+import { PaginatedResponse } from '@/api-contracts';
 import { OfferShortInfo } from '../offer/types/offer.type';
 import { OfferService } from '../offer/offer.service';
 import { EarningService } from '../earning/earning.service';
@@ -109,12 +110,26 @@ export class UserController {
     @Req() req: ReqWithUser,
     @Query('status') status?: string,
     @Query('type') type?: string,
-  ): Promise<UserTask[]> {
-    let earning = [];
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+  ): Promise<PaginatedResponse<UserTask>> {
+    let result: PaginatedResponse<UserTask> = {
+      data: [],
+      meta: {
+        total: 0,
+        limit: limit || 0,
+        offset: offset || 0,
+      },
+    };
     if (type && type === 'offer') {
-      earning = await this.earningService.getUserEarningsOffers(req.user.uid, status);
+      result = await this.earningService.getUserEarningsOffers(
+        req.user.uid,
+        status,
+        limit,
+        offset,
+      );
     }
-    return earning;
+    return result;
   }
 
 }
