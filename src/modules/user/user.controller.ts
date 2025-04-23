@@ -14,6 +14,8 @@ import { OfferShortInfo } from '../offer/types/offer.type';
 import { OfferService } from '../offer/offer.service';
 import { EarningService } from '../earning/earning.service';
 import { UserTask } from '../userTask/entities/usertask.entity';
+import { CashoutService } from '../cashout/cashout.service';
+import { Cashout } from '../cashout/entities/cashout.entity';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
@@ -27,7 +29,7 @@ export class UserController {
     private readonly requestsLogsService: RequestsLogsService,
     private readonly offerService: OfferService,
     private readonly earningService: EarningService,
-
+    private readonly cashoutService: CashoutService,
   ) { }
 
   @Get()
@@ -132,4 +134,9 @@ export class UserController {
     return result;
   }
 
+  @Get('cashouts')
+  @UseGuards(FirebaseAuthGuard)
+  async getUserCashout(@Req() req: ReqWithUser): Promise<Cashout[]> {
+    return await this.cashoutService.findAllByUserUID(req.user.uid);
+  }
 }
