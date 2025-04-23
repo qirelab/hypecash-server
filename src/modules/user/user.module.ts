@@ -15,7 +15,7 @@ import { UserController } from './user.controller';
   imports: [
     TypeOrmModule.forFeature([User, RequestsLogs]),
     OfferModule, forwardRef(() => EarningModule),
-    forwardRef(() => CashoutModule)
+    forwardRef(() => CashoutModule),
   ],
   controllers: [UserController],
   providers: [UserService, EmailService, AuthService, RequestsLogsService],
