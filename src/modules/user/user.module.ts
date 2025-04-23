@@ -12,7 +12,11 @@ import { UserService } from './user.service';
 import { UserController } from './user.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, RequestsLogs]), OfferModule, forwardRef(() => EarningModule), forwardRef(() => CashoutModule)],
+  imports: [
+    TypeOrmModule.forFeature([User, RequestsLogs]),
+    OfferModule, forwardRef(() => EarningModule),
+    forwardRef(() => CashoutModule)
+  ],
   controllers: [UserController],
   providers: [UserService, EmailService, AuthService, RequestsLogsService],
   exports: [UserService],
