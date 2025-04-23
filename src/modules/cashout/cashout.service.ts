@@ -38,6 +38,12 @@ export class CashoutService {
     }));
   }
 
+  async findAllByUserUID(uid: string): Promise<Cashout[]> {
+    return await this.cashoutRepository.find({
+      where: { userId: uid },
+    });
+  }
+
   async getCashoutsCountYesterday(): Promise<number> {
     const now = new Date();
     const yesterdayStart = new Date(now);
@@ -116,4 +122,6 @@ export class CashoutService {
     });
     return newCashout;
   }
+
+
 }
