@@ -2,21 +2,26 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ObjectId } from 'mongodb';
-import { In, MongoRepository, Not, Repository } from 'typeorm';
+import * as geoip from 'geoip-lite';
+import { In, MongoRepository, Not } from 'typeorm';
 import { TaskWithUserStatus } from '@/modules/task/types/task.type';
-import { UserTask } from '../userTask/entities/usertask.entity';
+import { UserOfferService } from '../userOffer/userOffer.service';
 import { Offer } from './entities/offer.entity';
 import { FindAllParams } from './dtos/FindAllParams.dto';
-import { OfferMainInfo, OfferShortInfo } from './types/offer.type';
+import { OfferMainInfo } from './types/offer.type';
+
 
 interface FilterOption {
-  $and?: { $or: Partial<Offer>[] }[];
-  $or?: { name: { $regex: RegExp } }[];
   type?: string;
+  search?: string;
+  country?: string;
+  platforms?: string[];
+  sort?: number;
 }
 
 interface SortOption {
   price?: 1 | -1;
+  popularity?: 1 | -1;
 }
 
 @Injectable()
@@ -24,8 +29,7 @@ export class OfferService {
   constructor(
     @InjectRepository(Offer)
     private readonly offerRepository: MongoRepository<Offer>,
-    @InjectRepository(UserTask)
-    private readonly userTaskRepository: Repository<UserTask>,
+    private readonly userOfferService: UserOfferService,
   ) { }
   private isFetching = false;
 
@@ -51,64 +55,101 @@ export class OfferService {
     if (exists) {
       return null;
     }
-    const offer = this.offerRepository.create({ ...offerData, tasks: offerData.tasks, popularity: 4.3 });  //TODO: It should be replaced after the logic is developed
+    const offer = this.offerRepository.create({ ...offerData, tasks: offerData.tasks, popularity: 3 });
     return await this.offerRepository.save(offer);
+  }
+
+  async createOrUpdate(offerData: Partial<Offer>): Promise<void> {
+    await this.offerRepository.updateOne(
+      { gameId: offerData.gameId },
+      { $set: { ...offerData, popularity: offerData.popularity ?? 3 } },
+      { upsert: true },
+    );
   }
 
   async delete(offers: Offer[]): Promise<Offer[]> {
     return await this.offerRepository.remove(offers);
   }
 
+  buildFilters(filters: FilterOption) {
+    const and = [];
 
-  async findAll({ offset, limit, type, platform, search, sort }: FindAllParams): Promise<{
+    if (filters.type) {
+      and.push({ type: filters.type });
+    }
+
+    if (filters.search) {
+      and.push({
+        name: { $regex: new RegExp(filters.search, 'i') },
+      });
+    }
+
+    if (filters.country) {
+      and.push({
+        $or: [
+          { countries: { $in: [filters.country] } },
+          { countries: { $exists: false } },
+          { countries: { $size: 0 } },
+        ],
+      });
+    }
+
+    if (filters.platforms?.length) {
+      const platformConditions = [];
+
+      if (filters.platforms.includes('android')) {
+        platformConditions.push({ isAndroid: true });
+      }
+      if (filters.platforms.includes('ios')) {
+        platformConditions.push({ isIos: true });
+      }
+      if (filters.platforms.includes('desktop')) {
+        platformConditions.push({ isDesktop: true });
+      }
+
+      if (platformConditions.length) {
+        and.push({ $or: platformConditions });
+      }
+    }
+
+    return and.length ? { $and: and } : {};
+  }
+
+  buildSortOption(sort?: string): SortOption {
+    switch (sort) {
+      case 'lowest':
+        return { price: 1 };
+      case 'highest':
+        return { price: -1 };
+      case 'popular':
+        return { popularity: -1 };
+      default:
+        return {};
+    }
+  }
+
+
+  async findAll(
+    { offset, limit, type, platform, search, sort }: FindAllParams,
+    ip: string,
+  ): Promise<{
     meta: { total: number; offset: number; limit: number };
     offers: OfferMainInfo[];
   }> {
-    const filters: FilterOption = {};
-    if (type) {
-      filters.type = type;
-    }
-    if (platform) {
-      const platforms = platform.split(',');
-      const platformFilters = [];
-      platforms.forEach((plat) => {
-        switch (plat) {
-          case 'android':
-            platformFilters.push({ isAndroid: true });
-            break;
-          case 'ios':
-            platformFilters.push({ isIos: true });
-            break;
-          case 'desktop':
-            platformFilters.push({ isDesktop: true });
-            break;
-          default:
-            break;
-        }
-      });
-      if (platformFilters.length > 0) {
-        filters.$and = filters.$and || [];
-        filters.$and.push({ $or: platformFilters });
-      }
-    }
-    if (search) {
-      filters.$or = [{ name: { $regex: new RegExp(search, 'i') } }];
-    }
-    let sortOption: SortOption = {};
-    if (sort) {
-      switch (sort) {
-        case 'lowest':
-          sortOption = { price: 1 };
-          break;
-        case 'highest':
-          sortOption = { price: -1 };
-          break;
-        default:
-          break;
-      }
-    }
+    const country = geoip.lookup(ip)?.country || 'BY';
+
+    const filters: FilterOption = {
+      type,
+      search,
+      country,
+      platforms: platform?.split(',') || [],
+    };
+
+    const mongoFilter = this.buildFilters(filters);
+    const sortOption = this.buildSortOption(sort);
+
     const [offers, total] = await this.offerRepository.findAndCount({
-      where: filters,
+      where: mongoFilter,
       skip: offset,
       take: limit,
       order: sortOption,
@@ -132,30 +173,6 @@ export class OfferService {
         limit,
       },
       offers: modifiedOffers,
-    };
-  }
-
-  async getUserOffers(userUid: string, limit: number = 10, offset: number = 0): Promise<{
-    meta: { total: number; offset: number; limit: number };
-    data: OfferShortInfo[];
-  }> {
-    const [userTasks, total] = await this.userTaskRepository.findAndCount({
-      where: { userUid },
-      select: ['offer'],
-      take: limit,
-      skip: offset,
-    });
-    return {
-      meta: {
-        total,
-        limit,
-        offset,
-      },
-      data: userTasks.map(task => ({
-        id: task.offer._id.toString(),
-        name: task.offer.name,
-        image: task.offer.image,
-      })),
     };
   }
 
@@ -187,8 +204,9 @@ export class OfferService {
       const response = await fetch(url, options);
       const data = await response.json();
       const offers = data.data.offers;
+
       const transformedOffers = offers.map(({
-        id, anchor, events, icon, requirements, description,
+        id, anchor, events, icon, requirements, description, geo_targeting,
         device_targeting: { operating_systems, platforms }, is_game, click_url,
       }) => ({
         gameId: parseInt(id) || 0,
@@ -203,6 +221,7 @@ export class OfferService {
         gameUrl: click_url,
         requirements: requirements,
         partner: 'Bitlabs',
+        countries: geo_targeting.countries.map(country => country.country_code),
         tasks: events.map(({ id: taskId, name, points = 0 }) => ({
           id: taskId,
           offerId: id,
@@ -211,18 +230,42 @@ export class OfferService {
         })),
       }),
       );
+
       const receivedGameIds = transformedOffers.map(offer => offer.gameId);
       const offersToDelete = await this.findOffersByGameId(receivedGameIds, 'Bitlabs');
       if (offersToDelete.length > 0) {
         await this.delete(offersToDelete);
       }
+
       for (const offerData of transformedOffers) {
-        await this.create(offerData);
+        await this.createOrUpdate(offerData);
       }
     } catch (error) {
+      console.log(error);
       throw new Error('Error when receiving and saving offers: ' + error.message);
     } finally {
       this.isFetching = false;
+    }
+  }
+
+  @Cron(CronExpression.EVERY_30_SECONDS)
+  async calculatePopularity(): Promise<void> {
+    const aggregation = await this.userOfferService.getOfferUserCounts();
+    const maxCount = aggregation.length > 0 ? aggregation[0].count : 0;
+    const bulkOps = aggregation.map(item => {
+      const percentage = (item.count / maxCount) * 100;
+      let popularity = 3;
+      if (percentage >= 70) popularity = 5;
+      else if (percentage >= 50) popularity = 4;
+      return {
+        updateOne: {
+          filter: { _id: item._id },
+          update: { $set: { popularity } },
+        },
+      };
+    });
+    if (bulkOps.length > 0) {
+      await this.offerRepository.bulkWrite(bulkOps);
     }
   }
 }

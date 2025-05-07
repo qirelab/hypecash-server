@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MongoRepository, Repository } from 'typeorm';
+import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { admin } from '../auth/firebase-admin.module';
 import { User } from './entities/user.entity';
 import { UpdateUserDto } from './dto/user.dto';
@@ -10,12 +11,43 @@ export class UserService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(User)
+    private readonly userRepositoryMongo: MongoRepository<User>,
+    private readonly notificationGateway: NotificationsGateway,
   ) { }
 
   async findOne(condition: { uid: string }): Promise<User | undefined> {
     return await this.userRepository.findOne({
       where: { uid: condition.uid },
     });
+  }
+
+  async increaseBalance(uid: string, amount: number): Promise<number | null> {
+    const result = await this.userRepositoryMongo.findOneAndUpdate(
+      { uid },
+      { $inc: { balance: amount } },
+      { returnDocument: 'after' },
+    );
+
+    if (result) {
+      this.notificationGateway.sendUpdateBalance(uid, result.value.balance);
+      return result.value.balance;
+    }
+    return null;
+  }
+
+  async decreaseBalance(uid: string, amount: number): Promise<number | null> {
+    const result = await this.userRepositoryMongo.findOneAndUpdate(
+      { uid },
+      { $inc: { balance: -amount } },
+      { returnDocument: 'after' },
+    );
+
+    if (result) {
+      this.notificationGateway.sendUpdateBalance(uid, result.value.balance);
+      return result.value.balance;
+    }
+    return null;
   }
 
   async findOneByEmail(email: string): Promise<User | null> {

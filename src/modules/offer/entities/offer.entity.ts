@@ -46,5 +46,8 @@ export class Offer {
   gameUrl: string;
 
   @Column()
+  countries: string[];
+
+  @Column()
   tasks: Task[];
 }

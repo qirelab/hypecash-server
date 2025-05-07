@@ -1,21 +1,121 @@
-import { Controller, Get, Param, Query, Req, UseGuards, ValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException, ConflictException,
+  Controller, Get, NotFoundException, Param, Query,
+  Req, Res, UseGuards, UsePipes, ValidationPipe,
+} from '@nestjs/common';
 import { ObjectId } from 'mongodb';
+import { RealIP } from 'nestjs-real-ip';
+import { type Response } from 'express';
 import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard';
-import { TaskService } from '@/modules/task/task.service';
+import { getOverallOfferStatus, mapBitlabsStatusToInternalStatus } from '@/utils/utils';
+import { UserOfferService } from '../userOffer/userOffer.service';
+import { UserService } from '../user/user.service';
 import { OfferService } from './offer.service';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferWithTasks } from './types/offer.type';
+import { CallBackQueryOffer } from './dtos/CallBackQueryOffer.dto';
+import { CallBackGuard } from './guards/firebase-auth.guard';
 
 @Controller('offers')
 export class OfferController {
   constructor(
     private readonly offerService: OfferService,
-    private readonly taskService: TaskService,
+    private readonly userOfferService: UserOfferService,
+    private readonly userService: UserService,
   ) { }
 
   @Get()
-  async getOffers(@Query(new ValidationPipe({ transform: true })) query: FindAllParams) {
-    return await this.offerService.findAll(query);
+  async getOffers(@Query(new ValidationPipe({ transform: true })) query: FindAllParams, @RealIP() ip: string) {
+    return await this.offerService.findAll(query, ip);
+  }
+
+  @Get('/callback')
+  @UseGuards(CallBackGuard)
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async CallBack(@Query() { uid, offerState, offerId, taskId, reward, tranId }: CallBackQueryOffer) {
+    const userOffer = await this.userOfferService.findOneByGameId(uid, offerId);
+    const user = await this.userService.findOne({ uid });
+    if (!userOffer || !user) {
+      throw new NotFoundException('User or user offer not found');
+    }
+
+    const isTranExists = userOffer.transactions?.some(transaction => transaction.tranId === tranId);
+    if (isTranExists) {
+      throw new ConflictException('Transaction already exists');
+    }
+
+    const taskIndex = userOffer.tasks.findIndex(task => task.id === taskId);
+    if (taskIndex === -1) {
+      throw new NotFoundException('Task not found in user offer');
+    }
+
+    const targetTask = userOffer.tasks[taskIndex];
+    const newTaskStatus = mapBitlabsStatusToInternalStatus(offerState);
+
+    if (targetTask.status === 'reconciled') {
+      throw new BadRequestException('Task already reconciled');
+    }
+
+    if (newTaskStatus !== 'reconciled' && ['completed', 'reconciled'].includes(targetTask.status)) {
+      throw new BadRequestException('Task already completed or reconciled');
+    }
+
+    let isRewardReceived = targetTask.rewardReceived;
+    if (newTaskStatus === 'completed' && !['completed', 'reconciled'].includes(targetTask.status)) {
+      isRewardReceived = (await this.userService.increaseBalance(uid, reward)) !== null;
+    } else if (newTaskStatus === 'reconciled' && targetTask.status !== 'completed') {
+      isRewardReceived = (await this.userService.increaseBalance(uid, targetTask.price - reward)) !== null;
+    } else if (newTaskStatus === 'reconciled' && targetTask.status === 'completed') {
+      isRewardReceived = (await this.userService.decreaseBalance(uid, reward)) !== null;
+    }
+
+    const updatedTask = {
+      ...targetTask,
+      status: newTaskStatus,
+      completionDate: targetTask.status !== 'not-started' ? targetTask.completionDate : new Date(),
+      rewardReceived: isRewardReceived,
+    };
+
+    const updatedTasks = [...userOffer.tasks];
+    updatedTasks[taskIndex] = updatedTask;
+
+    const updatedStatus = getOverallOfferStatus({ ...userOffer, tasks: updatedTasks });
+    await this.userOfferService.save({
+      ...userOffer,
+      status: updatedStatus,
+      tasks: updatedTasks,
+      transactions: [
+        ...(userOffer.transactions ?? []),
+        {
+          tranId,
+        },
+      ],
+    });
+
+    return null;
+  }
+
+  @Get('/:offerId/redirect/users/:userUid')
+  async redirectToExternal(@Res() res: Response, @Param() params: { userUid: string, offerId: string }) {
+    const { userUid, offerId } = params;
+    const objectId = new ObjectId(offerId);
+    const offer = await this.offerService.findOfferById(objectId);
+    const userOffer = await this.userOfferService.findOne(userUid, objectId);
+    if (!userOffer) {
+      await this.userOfferService.create({
+        userUid,
+        status: 'in-progress',
+        offer,
+        tasks: offer.tasks.map(task => ({
+          ...task,
+          completionDate: null,
+          rewardReceived: false,
+          status: 'not-started',
+        })),
+      });
+    }
+    const redirectUrl = `${offer.gameUrl}${userUid}`;
+    return res.redirect(302, redirectUrl);
   }
 
   @Get(':id')
@@ -23,8 +123,7 @@ export class OfferController {
   async getOffer(@Req() req: ReqWithUser, @Param('id') id: string): Promise<OfferWithTasks> {
     const objectId = new ObjectId(id);
     const offer = await this.offerService.findOfferById(objectId);
-    const tasks = await this.taskService.findTasksWithUserStatus(req.user.uid, offer.tasks);
-    const status = this.offerService.calculateStatus(tasks);
+    const userOffer = await this.userOfferService.findOne(req.user.uid, objectId);
     return {
       id: offer._id.toString(),
       gameId: offer.gameId,
@@ -37,11 +136,11 @@ export class OfferController {
       isDesktop: offer.isDesktop,
       requirements: offer.requirements,
       partner: offer.partner,
-      status: status,
+      status: userOffer ? userOffer.status : 'not-started',
       type: offer.type,
       popularity: offer.popularity,
       gameUrl: offer.gameUrl,
-      tasks: tasks,
+      tasks: userOffer ? userOffer.tasks : offer.tasks.map(task => ({ ...task, status: 'not-started' })),
     };
   }
 }

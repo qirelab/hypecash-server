@@ -1,0 +1,111 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { MongoRepository, ObjectId, Repository } from 'typeorm';
+import { PaginatedResponse } from '@/api-contracts';
+import { OfferShortInfo } from '../offer/types/offer.type';
+import { UserOffer } from './entities/userOffer.entity';
+
+interface UserEarningsWhereConditions {
+  userUid: string;
+  status?: string;
+}
+
+@Injectable()
+export class UserOfferService {
+  constructor(
+    @InjectRepository(UserOffer)
+    private readonly userOfferRepository: Repository<UserOffer>,
+    @InjectRepository(UserOffer)
+    private readonly userOfferRepositoryMongo: MongoRepository<UserOffer>,
+  ) { }
+
+  async findOne(userUid: string, offerId: ObjectId): Promise<UserOffer | undefined> {
+    return await this.userOfferRepositoryMongo.findOne({
+      where: {
+        userUid,
+        'offer._id': offerId,
+      },
+    });
+  }
+
+  async findOneByGameId(userUid: string, gameId: number): Promise<UserOffer | null> {
+    return await this.userOfferRepositoryMongo.findOne({
+      where: {
+        userUid: userUid,
+        'offer.gameId': gameId,
+      },
+    });
+  }
+
+  async save(updateData: Partial<UserOffer>): Promise<void> {
+    await this.userOfferRepository.save(updateData);
+  }
+
+  async create(userOfferData: Partial<UserOffer>): Promise<UserOffer | null> {
+    const offer = this.userOfferRepository.create(userOfferData);
+    return await this.userOfferRepository.save(offer);
+  }
+
+  async getUserOffers(userUid: string, limit: number = 10, offset: number = 0): Promise<{
+    meta: { total: number; offset: number; limit: number };
+    data: OfferShortInfo[];
+  }> {
+    const [userOffers, total] = await this.userOfferRepository.findAndCount({
+      where: { userUid },
+      select: ['offer'],
+      take: limit,
+      skip: offset,
+    });
+    return {
+      meta: {
+        total,
+        limit,
+        offset,
+      },
+      data: userOffers.map(userOffer => ({
+        id: userOffer.offer._id.toString(),
+        name: userOffer.offer.name,
+        image: userOffer.offer.image,
+      })),
+    };
+  }
+
+  async getOfferUserCounts(): Promise<{ _id: ObjectId; count: number }[]> {
+    return this.userOfferRepositoryMongo.aggregate([
+      {
+        $group: {
+          _id: '$offer._id',
+          count: { $sum: 1 },
+        },
+      },
+      {
+        $sort: { count: -1 },
+      },
+    ]).toArray() as unknown as { _id: ObjectId; count: number }[];
+  }
+
+  async getUserEarningsOffers(
+    userUid: string,
+    status?: string,
+    limit?: number,
+    offset?: number,
+  ): Promise<PaginatedResponse<UserOffer>> {
+    const where: UserEarningsWhereConditions = { userUid };
+    if (status) {
+      where.status = status;
+    }
+    const [UserEarnings, total] = await this.userOfferRepository.findAndCount({
+      where,
+      take: limit,
+      skip: offset,
+    });
+    return {
+      data: UserEarnings,
+      meta: {
+        total,
+        limit: limit || UserEarnings.length,
+        offset: offset || 0,
+      },
+    };
+  }
+}
