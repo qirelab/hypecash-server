@@ -80,15 +80,11 @@ export class UserService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
-
     const newBalance = Number(user.balance) + Number(amount);
-
     if (newBalance < 0) {
       throw new BadRequestException('Insufficient balance');
     }
-
     user.balance = newBalance;
-
     return this.userRepository.save(user);
   }
 }

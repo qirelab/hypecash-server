@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { v4 as uuidv4 } from 'uuid';
+import * as paypal from 'paypal-rest-sdk';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, MongoRepository } from 'typeorm';
 import { UserService } from '@/modules/user/user.service';
@@ -15,12 +15,19 @@ interface AggregationResult {
 
 @Injectable()
 export class CashoutService {
+  private client: paypal.core.PayPalHttpClient;
   constructor(
     @InjectRepository(Cashout)
     private readonly cashoutRepository: MongoRepository<Cashout>,
     private readonly userService: UserService,
     private readonly notificationsGateway: NotificationsGateway,
-  ) { }
+  ) {
+    paypal.configure({
+      mode: 'sandbox',
+      client_id: process.env.PAYPAL_CLIENT_ID,
+      client_secret: process.env.PAYPAL_CLIENT_SECRET,
+    });
+  }
 
   async findAll(limit: number, offset: number): Promise<CashoutWithUser[]> {
     const cashouts = await this.cashoutRepository.find({
@@ -118,8 +125,37 @@ export class CashoutService {
     return newCashout;
   }
 
-  async createGiftCard(): Promise<string> {
-    return 'PAYPAL-' + Math.random().toString(36).substring(2, 10).toUpperCase();
-  }
+  async sendPayoutByPayPal(email: string, amount: number) {
+    const sender_batch_id = `batch-${Date.now()}`;
 
+    const payout = {
+      sender_batch_header: {
+        sender_batch_id,
+        email_subject: "You have a payout!",
+        email_message: "You have received a payout from HypeCash!",
+      },
+      items: [
+        {
+          recipient_type: "EMAIL",
+          amount: {
+            value: amount.toFixed(2),
+            currency: "USD",
+          },
+          note: "Thanks for using our service!",
+          sender_item_id: `item-${Date.now()}`,
+          receiver: email,
+        },
+      ],
+    };
+
+    return new Promise((resolve, reject) => {
+      paypal.payout.create(payout, (error, result) => {
+        if (error) {
+          console.error('PayPal payout error:', error);
+          return reject(error);
+        }
+        return resolve(result);
+      });
+    });
+  }
 }

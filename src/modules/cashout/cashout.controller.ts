@@ -20,18 +20,19 @@ export class CashoutController {
   }
 
   @Post('/paypal')
-  @UseGuards(FirebaseAuthGuard)
-  async withdrawByPaypal(@Req() req: ReqWithUser, @Body() body: { amount: number }): Promise<string> {
-    const { uid } = req.user;
-    const { amount } = body
-    await this.userService.changeBalance(uid, amount);
-    const token = await this.cashoutService.createGiftCard();
-    await this.cashoutService.create({
-      userId: uid,
-      amount: amount,
-      method: 'paypal',
-      completedAt: new Date(),
-    });
-    return token;
+  // @UseGuards(FirebaseAuthGuard)
+  async withdrawByPaypal(@Req() req: ReqWithUser, @Body() body: { amount: number, email: string }): Promise<{ success: boolean }> {
+    // const { uid } = req.user;
+    // const { amount, email } = body
+    // await this.userService.changeBalance(uid, amount);
+    const payout = await this.cashoutService.sendPayoutByPayPal('sb-emzda42054792@personal.example.com', 10);
+    console.log(payout);
+    // await this.cashoutService.create({
+    //   userId: uid,
+    //   amount: amount,
+    //   method: 'paypal',
+    //   completedAt: new Date(),
+    // });
+    return { success: true };
   }
 }
