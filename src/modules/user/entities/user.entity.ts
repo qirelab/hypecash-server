@@ -36,6 +36,6 @@ export class User {
   @Column({ default: false })
   promoEmailsOn: boolean;
 
-  @Column()
+  @Column({ default: 0 })
   balance: number;
 }

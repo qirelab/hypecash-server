@@ -1,27 +1,13 @@
-import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
-import { Offer } from '@/modules/offer/entities/offer.entity';
+import { Column } from 'typeorm';
+import { Task } from '@/modules/task/entities/task.entity';
 
-@Entity('userTasks')
-export class UserTask {
-  @ObjectIdColumn()
-  id: ObjectId;
-
-  @ObjectIdColumn()
-  userUid: string;
-
-  @ObjectIdColumn()
-  taskId: ObjectId;
-
-  @Column({ default: 'in-progress' })
-  status: string;
-
+export class UserTask extends Task {
   @Column({ nullable: true })
   completionDate: Date;
 
   @Column({ default: false })
   rewardReceived: boolean;
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  @Column(type => Offer)
-  offer: Offer;
+  @Column({ default: 'not-started' })
+  status: string;
 }

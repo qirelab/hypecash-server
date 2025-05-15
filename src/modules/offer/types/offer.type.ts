@@ -1,4 +1,4 @@
-import { TaskWithUserStatus } from '@/modules/task/types/task.type';
+import { Task } from '@/modules/task/entities/task.entity';
 
 export interface OfferWithTasks {
   id: string;
@@ -16,7 +16,7 @@ export interface OfferWithTasks {
   status: string;
   popularity: number;
   requirements: string;
-  tasks: TaskWithUserStatus[];
+  tasks: Task[];
 }
 
 export interface OfferShortInfo {

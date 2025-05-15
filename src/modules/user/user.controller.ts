@@ -9,8 +9,12 @@ import { EmailService } from '@/modules/email/email.service';
 import { AuthService } from '@/modules/auth/auth.service';
 import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard';
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
+import { PaginatedResponse } from '@/api-contracts';
 import { OfferShortInfo } from '../offer/types/offer.type';
-import { OfferService } from '../offer/offer.service';
+import { UserOfferService } from '../userOffer/userOffer.service';
+import { CashoutService } from '../cashout/cashout.service';
+import { Cashout } from '../cashout/entities/cashout.entity';
+import { UserOffer } from '../userOffer/entities/userOffer.entity';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
@@ -22,7 +26,8 @@ export class UserController {
     private readonly emailService: EmailService,
     private readonly authService: AuthService,
     private readonly requestsLogsService: RequestsLogsService,
-    private readonly offerService: OfferService,
+    private readonly userOfferService: UserOfferService,
+    private readonly cashoutService: CashoutService,
   ) { }
 
   @Get()
@@ -97,6 +102,40 @@ export class UserController {
   }> {
     const parsedLimit = limit ? parseInt(limit, 10) : 10;
     const parsedOffset = offset ? parseInt(offset, 10) : 0;
-    return this.offerService.getUserOffers(req.user.uid, parsedLimit, parsedOffset);
+    return this.userOfferService.getUserOffers(req.user.uid, parsedLimit, parsedOffset);
+  }
+
+  @Get('earnings')
+  @UseGuards(FirebaseAuthGuard)
+  async getFilteredEarnings(
+    @Req() req: ReqWithUser,
+    @Query('status') status?: string,
+    @Query('type') type?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+  ): Promise<PaginatedResponse<UserOffer>> {
+    let result: PaginatedResponse<UserOffer> = {
+      data: [],
+      meta: {
+        total: 0,
+        limit: limit || 0,
+        offset: offset || 0,
+      },
+    };
+    if (type && type === 'offer') {
+      result = await this.userOfferService.getUserEarningsOffers(
+        req.user.uid,
+        status,
+        limit,
+        offset,
+      );
+    }
+    return result;
+  }
+
+  @Get('cashouts')
+  @UseGuards(FirebaseAuthGuard)
+  async getUserCashout(@Req() req: ReqWithUser): Promise<Cashout[]> {
+    return await this.cashoutService.findAllByUserUID(req.user.uid);
   }
 }

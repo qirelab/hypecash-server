@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CashoutService } from '@/modules/cashout/cashout.service';
 import { CashoutModule } from '@/modules/cashout/cashout.module';
@@ -10,7 +10,12 @@ import { EarningService } from './earning.service';
 import { EarningController } from './earning.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Earning, Cashout]), CashoutModule, UserModule, NotificationModule],
+  imports: [
+    TypeOrmModule.forFeature([Earning, Cashout]),
+    forwardRef(() => UserModule),
+    forwardRef(() => CashoutModule),
+    NotificationModule,
+  ],
   providers: [EarningService, CashoutService],
   controllers: [EarningController],
   exports: [EarningService],

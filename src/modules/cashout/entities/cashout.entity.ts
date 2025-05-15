@@ -15,8 +15,17 @@ export class Cashout {
   @Column()
   method: string;
 
+  @Column() 
+  email: string;
+
   @Column()
-  completedAt: Date;  
+  status: string;
+
+  @Column()
+  transactionId: string;
+
+  @Column()
+  completedAt: Date;
 
   @Column(() => User)
   user: User;

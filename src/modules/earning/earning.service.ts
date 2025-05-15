@@ -30,5 +30,4 @@ export class EarningService {
 
     return earnings.reduce((sum, earning) => sum + earning.rewardAmount, 0);
   }
-
 }
