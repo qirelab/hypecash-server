@@ -34,7 +34,7 @@ export class OfferController {
   @UsePipes(new ValidationPipe({ transform: true }))
   async CallBack(@Query() { uid, offerState, offerId, taskId, reward, tranId }: CallBackQueryOffer) {
     const userOffer = await this.userOfferService.findOneByGameId(uid, offerId);
-    const user = await this.userService.findOne({ uid });
+    const user = await this.userService.findOne(uid);
     if (!userOffer || !user) {
       throw new NotFoundException('User or user offer not found');
     }

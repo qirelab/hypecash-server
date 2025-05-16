@@ -37,6 +37,10 @@ export class UserService {
   }
 
   async decreaseBalance(uid: string, amount: number): Promise<number | null> {
+    const { balance } = await this.userRepositoryMongo.findOne({ where: { uid } });
+    if (balance < amount) {
+      throw new BadRequestException('Insufficient funds');
+    }
     const result = await this.userRepositoryMongo.findOneAndUpdate(
       { uid },
       { $inc: { balance: -amount } },
