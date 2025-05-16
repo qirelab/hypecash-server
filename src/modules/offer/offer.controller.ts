@@ -6,8 +6,10 @@ import {
 import { ObjectId } from 'mongodb';
 import { RealIP } from 'nestjs-real-ip';
 import { type Response } from 'express';
+import { Types } from 'mongoose';
 import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard';
 import { getOverallOfferStatus, mapBitlabsStatusToInternalStatus } from '@/utils/utils';
+import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { UserService } from '../user/user.service';
 import { OfferService } from './offer.service';
@@ -22,6 +24,7 @@ export class OfferController {
     private readonly offerService: OfferService,
     private readonly userOfferService: UserOfferService,
     private readonly userService: UserService,
+    private readonly notificationGateway: NotificationsGateway,
   ) { }
 
   @Get()
@@ -62,11 +65,30 @@ export class OfferController {
 
     let isRewardReceived = targetTask.rewardReceived;
     if (newTaskStatus === 'completed' && !['completed', 'reconciled'].includes(targetTask.status)) {
-      isRewardReceived = (await this.userService.increaseBalance(uid, reward)) !== null;
+      isRewardReceived = await this.offerService.handleBalanceChange({
+        userUid: uid,
+        amount: reward,
+        type: 'credit',
+        reason: 'task_completed',
+        relatedEntityId: taskId,
+      });
     } else if (newTaskStatus === 'reconciled' && targetTask.status !== 'completed') {
-      isRewardReceived = (await this.userService.increaseBalance(uid, targetTask.price - reward)) !== null;
+      const adjustment = targetTask.price - reward;
+      isRewardReceived = await this.offerService.handleBalanceChange({
+        userUid: uid,
+        amount: adjustment,
+        type: 'credit',
+        reason: 'task_reconciled',
+        relatedEntityId: taskId,
+      });
     } else if (newTaskStatus === 'reconciled' && targetTask.status === 'completed') {
-      isRewardReceived = (await this.userService.decreaseBalance(uid, reward)) !== null;
+      isRewardReceived = await this.offerService.handleBalanceChange({
+        userUid: uid,
+        amount: reward,
+        type: 'debit',
+        reason: 'task_reconciled',
+        relatedEntityId: taskId,
+      });
     }
 
     const updatedTask = {
@@ -91,15 +113,28 @@ export class OfferController {
         },
       ],
     });
-
+    this.notificationGateway.sendUpdateOffer(uid, userOffer.offer._id.toString());
     return null;
   }
 
   @Get('/:offerId/redirect/users/:userUid')
   async redirectToExternal(@Res() res: Response, @Param() params: { userUid: string, offerId: string }) {
     const { userUid, offerId } = params;
+
+    if (!Types.ObjectId.isValid(offerId)) {
+      throw new BadRequestException('Invalid offerId');
+    }
+    if (!userUid || userUid.length < 3) {
+      throw new BadRequestException('Invalid uid');
+    }
+
     const objectId = new ObjectId(offerId);
     const offer = await this.offerService.findOfferById(objectId);
+
+    if (!offer) {
+      throw new NotFoundException('Offer not found');
+    }
+
     const userOffer = await this.userOfferService.findOne(userUid, objectId);
     if (!userOffer) {
       await this.userOfferService.create({
@@ -124,6 +159,9 @@ export class OfferController {
     const objectId = new ObjectId(id);
     const offer = await this.offerService.findOfferById(objectId);
     const userOffer = await this.userOfferService.findOne(req.user.uid, objectId);
+    if (!offer) {
+      throw new NotFoundException('Offer not found');
+    }
     return {
       id: offer._id.toString(),
       gameId: offer.gameId,

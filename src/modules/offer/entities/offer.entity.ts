@@ -50,4 +50,7 @@ export class Offer {
 
   @Column()
   tasks: Task[];
+
+  @Column({ default: 'active' })
+  status: string;
 }

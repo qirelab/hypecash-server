@@ -6,6 +6,8 @@ import * as geoip from 'geoip-lite';
 import { In, MongoRepository, Not } from 'typeorm';
 import { TaskWithUserStatus } from '@/modules/task/types/task.type';
 import { UserOfferService } from '../userOffer/userOffer.service';
+import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import { UserService } from '../user/user.service';
 import { Offer } from './entities/offer.entity';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferMainInfo } from './types/offer.type';
@@ -17,6 +19,7 @@ interface FilterOption {
   country?: string;
   platforms?: string[];
   sort?: number;
+  includeExpired?: boolean;
 }
 
 interface SortOption {
@@ -30,6 +33,8 @@ export class OfferService {
     @InjectRepository(Offer)
     private readonly offerRepository: MongoRepository<Offer>,
     private readonly userOfferService: UserOfferService,
+    private readonly balanceTransactionService: BalanceTransactionService,
+    private readonly userService: UserService,
   ) { }
   private isFetching = false;
 
@@ -44,6 +49,47 @@ export class OfferService {
         partner: partner,
       },
     });
+  }
+
+  async changeStatusToExpiredByGameId(gameIds: number[], partner: string) {
+    await this.offerRepository.update(
+      {
+        gameId: Not(In(gameIds)),
+        partner: partner,
+        status: Not('expired'),
+      },
+      {
+        status: 'expired',
+      },
+    );
+  }
+
+  async handleBalanceChange(params: {
+    userUid: string;
+    amount: number;
+    type: 'credit' | 'debit';
+    reason: string;
+    relatedEntityId: string;
+  }): Promise<boolean> {
+    const { userUid, amount, type, reason, relatedEntityId } = params;
+
+    const balanceChanged =
+      type === 'credit'
+        ? await this.userService.increaseBalance(userUid, amount)
+        : await this.userService.decreaseBalance(userUid, amount);
+
+    if (balanceChanged) {
+      await this.balanceTransactionService.createTransaction({
+        userUid,
+        amount,
+        type,
+        reason,
+        relatedEntityId,
+      });
+      return true;
+    }
+
+    return false;
   }
 
   async findOfferById(id: ObjectId): Promise<Offer | null> {
@@ -76,6 +122,12 @@ export class OfferService {
 
     if (filters.type) {
       and.push({ type: filters.type });
+    }
+
+    if (filters.includeExpired) {
+      and.push({ status: 'expired' });
+    } else {
+      and.push({ status: 'active' });
     }
 
     if (filters.search) {
@@ -130,7 +182,7 @@ export class OfferService {
 
 
   async findAll(
-    { offset, limit, type, platform, search, sort }: FindAllParams,
+    { offset, limit, type, platform, search, sort, includeExpired }: FindAllParams,
     ip: string,
   ): Promise<{
     meta: { total: number; offset: number; limit: number };
@@ -142,6 +194,7 @@ export class OfferService {
       type,
       search,
       country,
+      includeExpired,
       platforms: platform?.split(',') || [],
     };
 
@@ -186,7 +239,7 @@ export class OfferService {
     return 'not-started';
   }
 
-  @Cron(CronExpression.EVERY_4_HOURS)
+  @Cron(CronExpression.EVERY_2_HOURS)
   async fetchAndSaveOffersFromBitlabsAPI(): Promise<void> {
     if (this.isFetching) {
       return;
@@ -222,6 +275,7 @@ export class OfferService {
         requirements: requirements,
         partner: 'Bitlabs',
         countries: geo_targeting.countries.map(country => country.country_code),
+        status: 'active',
         tasks: events.map(({ id: taskId, name, points = 0 }) => ({
           id: taskId,
           offerId: id,
@@ -232,11 +286,8 @@ export class OfferService {
       );
 
       const receivedGameIds = transformedOffers.map(offer => offer.gameId);
-      const offersToDelete = await this.findOffersByGameId(receivedGameIds, 'Bitlabs');
-      if (offersToDelete.length > 0) {
-        await this.delete(offersToDelete);
-      }
-
+      await this.changeStatusToExpiredByGameId(receivedGameIds, 'Bitlabs');
+      await this.userOfferService.changeStatusToExpiredByGameId(receivedGameIds, 'Bitlabs');
       for (const offerData of transformedOffers) {
         await this.createOrUpdate(offerData);
       }

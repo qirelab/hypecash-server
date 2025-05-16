@@ -17,11 +17,15 @@ export const mapBitlabsStatusToInternalStatus = (status: string): 'not-started' 
   }
 };
 
-export const getOverallOfferStatus = (offer: UserOffer): 'not-started' | 'in-progress' | 'completed' => {
+export const getOverallOfferStatus = (offer: UserOffer): 'expired' | 'not-started' | 'in-progress' | 'completed' => {
   let hasPending = false;
   let hasCompleted = false;
   let hasNotStarted = false;
   const { tasks } = offer;
+
+  if (offer.status === 'expired') {
+    return 'expired';
+  }
 
   if (!tasks || tasks.length === 0) {
     return 'not-started';

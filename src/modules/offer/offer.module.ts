@@ -3,7 +3,9 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TaskModule } from '@/modules/task/task.module';
 import { UserModule } from '@/modules/user/user.module';
+import { NotificationModule } from '@/notification/notification.module';
 import { UserOfferModule } from '../userOffer/userOffer.module';
+import { BalanceTransactionModule } from '../balanceTransaction/balanceTransaction.module';
 import { OfferService } from './offer.service';
 import { OfferController } from './offer.controller';
 import { Offer } from './entities/offer.entity';
@@ -11,7 +13,7 @@ import { Offer } from './entities/offer.entity';
 @Module({
   imports: [TypeOrmModule.forFeature([Offer]),
     forwardRef(() => UserModule), ScheduleModule.forRoot(),
-    TaskModule, UserOfferModule],
+    TaskModule, UserOfferModule, NotificationModule, BalanceTransactionModule],
   controllers: [OfferController],
   providers: [OfferService],
   exports: [OfferService],

@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsInt, IsString, IsIn, Min } from 'class-validator';
+import { IsOptional, IsInt, IsString, IsIn, Min, IsBoolean } from 'class-validator';
 
 export class FindAllParams {
   @IsOptional()
@@ -30,4 +30,9 @@ export class FindAllParams {
   @IsOptional()
   @IsString()
   sort?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true')
+  @IsBoolean()
+  includeExpired?: boolean;
 }

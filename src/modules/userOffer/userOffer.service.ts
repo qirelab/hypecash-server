@@ -84,6 +84,27 @@ export class UserOfferService {
     ]).toArray() as unknown as { _id: ObjectId; count: number }[];
   }
 
+  async getUserOfferCountByUserUid(userUid: string): Promise<number> {
+    const count = await this.userOfferRepositoryMongo.count({
+      userUid,
+      status: { $in: ['expired', 'completed'] },
+    });
+    return count;
+  }
+
+  async changeStatusToExpiredByGameId(gameIds: number[], partner: string) {
+    await this.userOfferRepositoryMongo.updateMany(
+      {
+        'offer.gameId': { $nin: gameIds },
+        'offer.partner': partner,
+        status: { $ne: 'expired' },
+      },
+      {
+        $set: { status: 'expired' },
+      },
+    );
+  }
+
   async getUserEarningsOffers(
     userUid: string,
     status?: string,
