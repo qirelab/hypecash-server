@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MongoRepository, Repository } from 'typeorm';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
@@ -16,9 +16,9 @@ export class UserService {
     private readonly notificationGateway: NotificationsGateway,
   ) { }
 
-  async findOne(condition: { uid: string }): Promise<User | undefined> {
+  async findOne(uid: string): Promise<User | undefined> {
     return await this.userRepository.findOne({
-      where: { uid: condition.uid },
+      where: { uid },
     });
   }
 
@@ -37,6 +37,10 @@ export class UserService {
   }
 
   async decreaseBalance(uid: string, amount: number): Promise<number | null> {
+    const { balance } = await this.userRepositoryMongo.findOne({ where: { uid } });
+    if (balance < amount) {
+      throw new BadRequestException('Insufficient funds');
+    }
     const result = await this.userRepositoryMongo.findOneAndUpdate(
       { uid },
       { $inc: { balance: -amount } },
@@ -94,5 +98,29 @@ export class UserService {
     await admin.app().database().ref(`profiles/${uid}`).remove();
     await this.userRepository.remove(existingUser);
     return existingUser;
+  }
+
+  async checkBalance(uid: string, amount: number): Promise<boolean> {
+    const user = await this.findOne(uid);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    if (user.balance < amount) {
+      throw new BadRequestException('Insufficient funds');
+    }
+    return true;
+  }
+
+  async changeBalance(uid: string, amount: number): Promise<User> {
+    const user = await this.findOne(uid);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    const newBalance = Number(user.balance) + Number(amount);
+    if (newBalance < 0) {
+      throw new BadRequestException('Insufficient balance');
+    }
+    user.balance = newBalance;
+    return this.userRepository.save(user);
   }
 }

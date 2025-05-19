@@ -4,10 +4,7 @@ import { User } from '@/modules/user/entities/user.entity';
 @Entity('cashouts')
 export class Cashout {
   @ObjectIdColumn()
-  id: ObjectId;
-
-  @Column()
-  userId: string;
+  _id: ObjectId;
 
   @Column()
   amount: number;

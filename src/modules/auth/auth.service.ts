@@ -23,7 +23,7 @@ export class AuthService {
     const decodedToken = await admin.auth().verifyIdToken(accessToken);
     const lookup = geoip.lookup(ip);
     const avatar = this.getAvatarSize(decodedToken.picture, decodedToken.firebase.sign_in_provider);
-    let userInfo = await this.userService.findOne({ uid: decodedToken.uid });
+    let userInfo = await this.userService.findOne(decodedToken.uid);
     if (!userInfo) {
       userInfo = await this.userService.create({
         uid: decodedToken.uid,
@@ -65,7 +65,7 @@ export class AuthService {
   }
 
   public async getUserInfo(uid: string): Promise<User> {
-    const userInfo = await this.userService.findOne({ uid });
+    const userInfo = await this.userService.findOne(uid);
     if (!userInfo) {
       throw new TsRestException(authContract.me, {
         body: {

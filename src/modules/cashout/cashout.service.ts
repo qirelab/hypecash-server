@@ -1,10 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import * as paypal from 'paypal-rest-sdk';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, MongoRepository } from 'typeorm';
+import { ObjectId } from 'mongodb';
+import axios from 'axios';
+import { Request } from 'express';
 import { UserService } from '@/modules/user/user.service';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { Cashout } from './entities/cashout.entity';
 import { CashoutWithUser } from './types/cashout.type';
+import { PayPalCreatePayoutResponse } from './dtos/cashout.dto';
 
 interface AggregationResult {
   _id: null;
@@ -14,12 +20,19 @@ interface AggregationResult {
 
 @Injectable()
 export class CashoutService {
+  private client: paypal.core.PayPalHttpClient;
   constructor(
     @InjectRepository(Cashout)
     private readonly cashoutRepository: MongoRepository<Cashout>,
     private readonly userService: UserService,
     private readonly notificationsGateway: NotificationsGateway,
-  ) { }
+  ) {
+    paypal.configure({
+      mode: 'sandbox',
+      client_id: process.env.PAYPAL_CLIENT_ID,
+      client_secret: process.env.PAYPAL_CLIENT_SECRET,
+    });
+  }
 
   async findAll(limit: number, offset: number): Promise<CashoutWithUser[]> {
     const cashouts = await this.cashoutRepository.find({
@@ -29,7 +42,7 @@ export class CashoutService {
     });
 
     return cashouts.map(cashout => ({
-      id: cashout.id.toString(),
+      id: cashout._id.toString(),
       amount: cashout.amount,
       method: cashout.method,
       completedAt: new Date(cashout.completedAt),
@@ -40,7 +53,18 @@ export class CashoutService {
 
   async findAllByUserUID(uid: string): Promise<Cashout[]> {
     return await this.cashoutRepository.find({
-      where: { userId: uid },
+      where: {
+        'user.uid': uid,
+      },
+      order: {
+        completedAt: 'DESC',
+      },
+    });
+  }
+
+  async findAllWithFilters(filters: Partial<Cashout>): Promise<Cashout> {
+    return await this.cashoutRepository.findOne({
+      where: filters,
     });
   }
 
@@ -108,12 +132,12 @@ export class CashoutService {
     return result?.avgTime || 0;
   }
 
-  async create(cashoutData: Partial<Cashout>): Promise<Cashout> {
-    const user = await this.userService.findOne({ uid: cashoutData.userId });
+  async create(uid: string, cashoutData: Partial<Cashout>): Promise<Cashout> {
+    const user = await this.userService.findOne(uid);
     const newCashout = this.cashoutRepository.create({ ...cashoutData, user: user });
     await this.cashoutRepository.save(newCashout);
     this.notificationsGateway.sendCashoutNotification({
-      id: newCashout.id.toString(),
+      id: newCashout._id.toString(),
       amount: newCashout.amount,
       method: newCashout.method,
       completedAt: newCashout.completedAt,
@@ -123,5 +147,89 @@ export class CashoutService {
     return newCashout;
   }
 
+  async update(id: ObjectId, updateData: Partial<Cashout>): Promise<Cashout> {
+    const cashout = await this.cashoutRepository.findOne({ where: { _id: id } });
+    if (!cashout) {
+      throw new NotFoundException(`Cashout with id ${id} not found`);
+    }
+    await this.cashoutRepository.update(id, updateData);
+    return this.cashoutRepository.findOne({ where: { _id: id } });
+  }
 
+  async sendPayoutByPayPal(email: string, amount: number): Promise<PayPalCreatePayoutResponse> {
+    const sender_batch_id = `batch-${randomUUID()}`;
+    const payout = {
+      sender_batch_header: {
+        sender_batch_id,
+        email_subject: 'You have a payout!',
+        email_message: 'You have received a payout from HypeCash!',
+      },
+      items: [
+        {
+          recipient_type: 'EMAIL',
+          amount: {
+            value: (amount / 1000 * 0.9).toFixed(2),
+            currency: 'USD',
+          },
+          note: 'Thanks for using our service!',
+          sender_item_id: `item-${randomUUID()}`,
+          receiver: email,
+        },
+      ],
+    };
+
+    return new Promise((resolve, reject) => {
+      paypal.payout.create(payout, (error, result) => {
+        if (error) {
+          console.error('PayPal payout error:', error);
+          return reject(error);
+        }
+        return resolve(result);
+      });
+    });
+  }
+
+  async generatePaypalAccessToken(): Promise<string> {
+    const response = await axios({
+      url: process.env.PAYPAL_BASE_URL + '/v1/oauth2/token',
+      method: 'post',
+      data: 'grant_type=client_credentials',
+      auth: {
+        username: process.env.PAYPAL_CLIENT_ID,
+        password: process.env.PAYPAL_CLIENT_SECRET,
+      },
+    });
+
+    return response.data.access_token;
+  }
+
+
+  async validateWebhook(req: Request): Promise<boolean> {
+    const accessToken = await this.generatePaypalAccessToken();
+    const payload = {
+      transmission_id: req.headers['paypal-transmission-id'],
+      transmission_time: req.headers['paypal-transmission-time'],
+      cert_url: req.headers['paypal-cert-url'],
+      auth_algo: req.headers['paypal-auth-algo'],
+      transmission_sig: req.headers['paypal-transmission-sig'],
+      webhook_id: process.env.PAYPAL_WEBHOOK_ID,
+      webhook_event: req.body,
+    };
+    try {
+      const response = await axios.post(
+        process.env.PAYPAL_BASE_URL + '/v1/notifications/verify-webhook-signature',
+        payload,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+        },
+      );
+      return response.data.verification_status === 'SUCCESS';
+    } catch (error) {
+      console.error('Webhook verification failed:', error?.response?.data || error);
+      return false;
+    }
+  }
 }
