@@ -35,6 +35,7 @@ export class AuthService {
         signUpCountryCode: lookup?.country || 'BY',
         referralLink: `${process.env.CLIENT_URI}/r/${decodedToken.uid}`,
         private: false,
+        balance: 0,
         promoEmailsOn: true,
       });
     } else {

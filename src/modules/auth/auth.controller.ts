@@ -95,15 +95,6 @@ export class AuthController {
             user: {
               ...(await this.authService.getUserInfo(req.user.uid)),
               emailVerified,
-              statistic: {
-                earnings: {
-                  earning: 0,
-                  referral: 0,
-                  last30days: 0,
-                },
-                countUserReffer: 0,
-                countCompletedOffers: 0,
-              },
             },
             message: 'User data retrieved successfully',
           },
@@ -129,7 +120,6 @@ export class AuthController {
     return tsRestHandler(authContract.logout, async () => {
       try {
         await this.authService.revokeToken(req.cookies.session);
-        console.log(req.cookies);
         res.clearCookie('session', {
           httpOnly: true,
           secure: process.env.NODE_ENV === 'production',

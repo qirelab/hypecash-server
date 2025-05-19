@@ -15,9 +15,11 @@ import { UserOfferService } from '../userOffer/userOffer.service';
 import { CashoutService } from '../cashout/cashout.service';
 import { Cashout } from '../cashout/entities/cashout.entity';
 import { UserOffer } from '../userOffer/entities/userOffer.entity';
+import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
+import { UserStatistic } from './types/user.type';
 
 @Controller('users')
 export class UserController {
@@ -28,6 +30,7 @@ export class UserController {
     private readonly requestsLogsService: RequestsLogsService,
     private readonly userOfferService: UserOfferService,
     private readonly cashoutService: CashoutService,
+    private readonly balanceTransactionService: BalanceTransactionService,
   ) { }
 
   @Get()
@@ -131,6 +134,24 @@ export class UserController {
       );
     }
     return result;
+  }
+
+  @Get('stats')
+  @UseGuards(FirebaseAuthGuard)
+  async getUserStats(@Req() req: ReqWithUser): Promise<UserStatistic> {
+    const { uid } = req.user;
+    const earning = await this.balanceTransactionService.getTotalEarnedByUserUid(uid);
+    const last30days = await this.balanceTransactionService.getTotalEarnedByUserUidThirtyDaysAgo(uid);
+    const countCompletedOffers = await this.userOfferService.getUserOfferCountByUserUid(uid);
+    return {
+      earnings: {
+        earning,
+        last30days,
+        referral: 0,
+      },
+      countUserReffer: 0,
+      countCompletedOffers,
+    };
   }
 
   @Get('cashouts')

@@ -8,6 +8,7 @@ import { NotificationModule } from '@/notification/notification.module';
 import { OfferModule } from '../offer/offer.module';
 import { UserOfferModule } from '../userOffer/userOffer.module';
 import { CashoutModule } from '../cashout/cashout.module';
+import { BalanceTransactionModule } from '../balanceTransaction/balanceTransaction.module';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
@@ -17,7 +18,7 @@ import { UserController } from './user.controller';
     TypeOrmModule.forFeature([User, RequestsLogs]),
     OfferModule, forwardRef(() => CashoutModule), UserOfferModule,
     forwardRef(() => OfferModule),
-    forwardRef(() => CashoutModule), UserOfferModule, NotificationModule,
+    forwardRef(() => CashoutModule), UserOfferModule, NotificationModule, BalanceTransactionModule,
   ],
   controllers: [UserController],
   providers: [UserService, EmailService, AuthService, RequestsLogsService],
