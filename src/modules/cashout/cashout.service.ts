@@ -8,6 +8,7 @@ import axios from 'axios';
 import { Request } from 'express';
 import { UserService } from '@/modules/user/user.service';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
+import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { Cashout } from './entities/cashout.entity';
 import { CashoutWithUser } from './types/cashout.type';
 import { PayPalCreatePayoutResponse } from './dtos/cashout.dto';
@@ -26,6 +27,7 @@ export class CashoutService {
     private readonly cashoutRepository: MongoRepository<Cashout>,
     private readonly userService: UserService,
     private readonly notificationsGateway: NotificationsGateway,
+    private readonly balanceTransactionService: BalanceTransactionService,
   ) {
     paypal.configure({
       mode: 'sandbox',
@@ -156,7 +158,7 @@ export class CashoutService {
     return this.cashoutRepository.findOne({ where: { _id: id } });
   }
 
-  async sendPayoutByPayPal(email: string, amount: number): Promise<PayPalCreatePayoutResponse> {
+  async sendPayoutByPayPal(email: string, amount: number, uid: string): Promise<PayPalCreatePayoutResponse> {
     const sender_batch_id = `batch-${randomUUID()}`;
     const payout = {
       sender_batch_header: {
@@ -178,15 +180,24 @@ export class CashoutService {
       ],
     };
 
-    return new Promise((resolve, reject) => {
+    await this.userService.checkBalance(uid, amount);
+    const result = await new Promise<PayPalCreatePayoutResponse>((resolve, reject) => {
       paypal.payout.create(payout, (error, result) => {
         if (error) {
-          console.error('PayPal payout error:', error);
           return reject(error);
         }
         return resolve(result);
       });
     });
+    await this.userService.decreaseBalance(uid, amount);
+    await this.balanceTransactionService.createTransaction({
+      userUid: uid,
+      amount,
+      type: 'debit',
+      reason: 'cashout',
+    });
+
+    return result;
   }
 
   async generatePaypalAccessToken(): Promise<string> {

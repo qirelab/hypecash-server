@@ -31,9 +31,7 @@ export class CashoutController {
   ): Promise<{ success: boolean }> {
     const { uid } = req.user;
     const { amount, email } = body;
-    await this.userService.decreaseBalance(uid, amount);
-    await this.balanceTransactionService.createTransaction({ userUid: uid, amount, type: 'credit', reason: 'cashout' });
-    const { batch_header: { payout_batch_id, batch_status } } = await this.cashoutService.sendPayoutByPayPal(email, amount);
+    const { batch_header: { payout_batch_id, batch_status } } = await this.cashoutService.sendPayoutByPayPal(email, amount, uid);
     await this.cashoutService.create(uid, {
       amount: amount,
       method: 'paypal',
@@ -58,7 +56,7 @@ export class CashoutController {
         await this.balanceTransactionService.createTransaction({
           userUid: uid,
           amount: amount,
-          type: 'debit',
+          type: 'credit',
           reason: `cashout ${transaction_status.toLocaleLowerCase()}`,
         });
         await this.cashoutService.update(_id, { status: transaction_status.toLowerCase(), completedAt: new Date() });

@@ -1,6 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { CashoutService } from '@/modules/cashout/cashout.service';
 import { CashoutModule } from '@/modules/cashout/cashout.module';
 import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 import { UserModule } from '@/modules/user/user.module';
@@ -16,7 +15,7 @@ import { EarningController } from './earning.controller';
     forwardRef(() => CashoutModule),
     NotificationModule,
   ],
-  providers: [EarningService, CashoutService],
+  providers: [EarningService],
   controllers: [EarningController],
   exports: [EarningService],
 })
