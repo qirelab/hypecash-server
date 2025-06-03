@@ -53,12 +53,13 @@ export class UserController {
   @UseGuards(FirebaseAuthGuard)
   async deleteUser(@Req() req: ReqWithUser, @Param('id') id: string, @Res() res: Response): Promise<void> {
     if (req.user.uid !== id) throw new ForbiddenException();
-    const deletedUser = await this.userService.delete(id);
+    await this.userService.delete(id);
     res.clearCookie('session', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-    }).status(200).json(deletedUser);
+      domain: process.env.NODE_ENV === 'production' ? '.hypecash.f-suite.com' : undefined,
+    }).status(200);
   }
 
   @Post('send-verification')
