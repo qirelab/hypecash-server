@@ -59,7 +59,7 @@ export class UserController {
       secure: process.env.NODE_ENV === 'production',
       sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
       domain: process.env.NODE_ENV === 'production' ? '.hypecash.f-suite.com' : undefined,
-    }).status(200);
+    }).status(200).json();
   }
 
   @Post('send-verification')
