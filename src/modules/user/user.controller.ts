@@ -14,7 +14,7 @@ import { OfferShortInfo } from '../offer/types/offer.type';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { CashoutService } from '../cashout/cashout.service';
 import { Cashout } from '../cashout/entities/cashout.entity';
-import { UserOffer } from '../userOffer/entities/userOffer.entity';
+import { UserOfferInfo } from '../userOffer/types/userOffer.type';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
@@ -117,8 +117,8 @@ export class UserController {
     @Query('type') type?: string,
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
-  ): Promise<PaginatedResponse<UserOffer>> {
-    let result: PaginatedResponse<UserOffer> = {
+  ): Promise<PaginatedResponse<UserOfferInfo>> {
+    let result: PaginatedResponse<UserOfferInfo> = {
       data: [],
       meta: {
         total: 0,

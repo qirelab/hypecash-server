@@ -4,6 +4,7 @@ import { MongoRepository, ObjectId, Repository } from 'typeorm';
 import { PaginatedResponse } from '@/api-contracts';
 import { OfferShortInfo } from '../offer/types/offer.type';
 import { UserOffer } from './entities/userOffer.entity';
+import { UserOfferInfo } from './types/userOffer.type';
 
 interface UserEarningsWhereConditions {
   userUid: string;
@@ -110,7 +111,7 @@ export class UserOfferService {
     status?: string,
     limit?: number,
     offset?: number,
-  ): Promise<PaginatedResponse<UserOffer>> {
+  ): Promise<PaginatedResponse<UserOfferInfo>> {
     const where: UserEarningsWhereConditions = { userUid };
     if (status) {
       where.status = status;
@@ -120,11 +121,29 @@ export class UserOfferService {
       take: limit,
       skip: offset,
     });
+
+    const modifiedUserOffers: UserOfferInfo[] = UserEarnings.map(userOffer => ({
+      id: userOffer.id.toString(),
+      status: userOffer.status,
+      tasks: userOffer.tasks,
+      offer: {
+        id: userOffer.offer._id.toString(),
+        name: userOffer.offer.name,
+        type: userOffer.offer.type,
+        price: userOffer.offer.price,
+        image: userOffer.offer.image,
+        isAndroid: userOffer.offer.isAndroid,
+        isIos: userOffer.offer.isIos,
+        isDesktop: userOffer.offer.isDesktop,
+        partner: userOffer.offer.partner,
+      },
+    }));
+
     return {
-      data: UserEarnings,
+      data: modifiedUserOffers,
       meta: {
         total,
-        limit: limit || UserEarnings.length,
+        limit: limit || modifiedUserOffers.length,
         offset: offset || 0,
       },
     };

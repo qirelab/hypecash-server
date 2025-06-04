@@ -41,7 +41,6 @@ export class AuthService {
     } else {
       userInfo = await this.userService.update(userInfo.uid, {
         prevLoginAt: new Date(),
-        name: decodedToken.name || userInfo.name,
         avatarUrl: avatar || userInfo.avatarUrl,
       });
     }

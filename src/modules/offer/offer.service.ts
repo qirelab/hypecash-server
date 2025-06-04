@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ObjectId } from 'mongodb';
 import * as geoip from 'geoip-lite';
-import { In, MongoRepository, Not } from 'typeorm';
+import { MongoRepository, Repository } from 'typeorm';
 import { TaskWithUserStatus } from '@/modules/task/types/task.type';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
@@ -31,35 +31,24 @@ interface SortOption {
 export class OfferService {
   constructor(
     @InjectRepository(Offer)
-    private readonly offerRepository: MongoRepository<Offer>,
+    private readonly offerRepositoryMongo: MongoRepository<Offer>,
+    @InjectRepository(Offer)
+    private readonly offerRepository: Repository<Offer>,
     private readonly userOfferService: UserOfferService,
     private readonly balanceTransactionService: BalanceTransactionService,
     private readonly userService: UserService,
   ) { }
   private isFetching = false;
 
-  async findOfferByGameId(gameId: number): Promise<Offer | null> {
-    return await this.offerRepository.findOne({ where: { gameId } });
-  }
-
-  async findOffersByGameId(gameIds: number[], partner: string): Promise<Offer[]> {
-    return await this.offerRepository.find({
-      where: {
-        gameId: Not(In(gameIds)),
-        partner: partner,
-      },
-    });
-  }
-
   async changeStatusToExpiredByGameId(gameIds: number[], partner: string) {
-    await this.offerRepository.update(
+    await this.offerRepositoryMongo.updateMany(
       {
-        gameId: Not(In(gameIds)),
+        gameId: { $nin: gameIds },
         partner: partner,
-        status: Not('expired'),
+        status: { $ne: 'expired' },
       },
       {
-        status: 'expired',
+        $set: { status: 'expired' },
       },
     );
   }
@@ -96,25 +85,12 @@ export class OfferService {
     return await this.offerRepository.findOneBy({ _id: id });
   }
 
-  async create(offerData: Partial<Offer>): Promise<Offer | null> {
-    const exists = await this.findOfferByGameId(offerData.gameId);
-    if (exists) {
-      return null;
-    }
-    const offer = this.offerRepository.create({ ...offerData, tasks: offerData.tasks, popularity: 3 });
-    return await this.offerRepository.save(offer);
-  }
-
   async createOrUpdate(offerData: Partial<Offer>): Promise<void> {
-    await this.offerRepository.updateOne(
+    await this.offerRepositoryMongo.updateOne(
       { gameId: offerData.gameId },
       { $set: { ...offerData, popularity: offerData.popularity ?? 3 } },
       { upsert: true },
     );
-  }
-
-  async delete(offers: Offer[]): Promise<Offer[]> {
-    return await this.offerRepository.remove(offers);
   }
 
   buildFilters(filters: FilterOption) {
@@ -201,7 +177,7 @@ export class OfferService {
     const mongoFilter = this.buildFilters(filters);
     const sortOption = this.buildSortOption(sort);
 
-    const [offers, total] = await this.offerRepository.findAndCount({
+    const [offers, total] = await this.offerRepositoryMongo.findAndCount({
       where: mongoFilter,
       skip: offset,
       take: limit,
@@ -316,7 +292,7 @@ export class OfferService {
       };
     });
     if (bulkOps.length > 0) {
-      await this.offerRepository.bulkWrite(bulkOps);
+      await this.offerRepositoryMongo.bulkWrite(bulkOps);
     }
   }
 }
