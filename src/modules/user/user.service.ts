@@ -82,9 +82,15 @@ export class UserService {
         throw new ConflictException('Value is already in use');
       }
     }
-    await admin.auth().updateUser(uid, {
-      ...updateData,
-    });
+    try {
+      await admin.auth().updateUser(uid, {
+        ...updateData,
+      });
+    } catch (error) {
+      if (error.code === 'auth/email-already-exists') {
+        throw new ConflictException('The email address is already use');
+      }
+    }
     Object.assign(existingUser, updateData);
     return await this.userRepository.save(existingUser);
   }
