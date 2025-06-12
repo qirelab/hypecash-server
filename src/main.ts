@@ -19,7 +19,7 @@ async function bootstrap() {
   app.use('/public', express.static(join(__dirname, '..', 'public')));
   app.use(cookieParser());
   app.enableCors({
-    origin: process.env.CLIENT_URI,
+    origin: process.env.CLIENT_URI?.split(','),
     credentials: true,
   });
   await app.listen(process.env.PORT ?? 4000);

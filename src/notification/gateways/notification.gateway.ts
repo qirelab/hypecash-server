@@ -5,7 +5,7 @@ import { CashoutWithUser } from '@/modules/cashout/types/cashout.type';
 @WebSocketGateway({
   namespace: '/api/v1',
   cors: {
-    origin: process.env.CLIENT_URI || 'http://localhost:3000',
+    origin: process.env.CLIENT_URI?.split(',') || ['http://localhost:3000'],
     methods: ['GET', 'POST'],
     credentials: true,
   },
