@@ -36,6 +36,7 @@ export class AuthService {
         referralLink: `${process.env.CLIENT_URI}/r/${decodedToken.uid}`,
         private: false,
         balance: 0,
+        tier: 1,
         promoEmailsOn: true,
       });
     } else {

@@ -38,4 +38,7 @@ export class User {
 
   @Column({ default: 0 })
   balance: number;
+
+  @Column({ default: 1 })
+  tier: number;
 }
