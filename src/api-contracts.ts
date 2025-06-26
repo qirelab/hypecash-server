@@ -1,5 +1,6 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
+import { ApiProperty } from '@nestjs/swagger';
 import { User as UserMe } from './modules/user/types/user.type';
 
 const c = initContract();
@@ -52,11 +53,20 @@ export const authContract = c.router(
   },
 );
 
-export interface PaginatedResponse<T> {
+export class PaginationMetaDto {
+  @ApiProperty()
+  total: number;
+
+  @ApiProperty()
+  limit: number;
+
+  @ApiProperty()
+  offset: number;
+}
+
+export class PaginatedResponse<T> {
+  @ApiProperty()
   data: T[];
-  meta: {
-    total: number;
-    limit: number;
-    offset: number;
-  }
+  @ApiProperty()
+  meta: PaginationMetaDto;
 }

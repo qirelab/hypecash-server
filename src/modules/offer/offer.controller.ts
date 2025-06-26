@@ -3,6 +3,7 @@ import {
   Controller, Get, NotFoundException, Param, Query,
   Req, Res, UseGuards, UsePipes, ValidationPipe,
 } from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { ObjectId } from 'mongodb';
 import { RealIP } from 'nestjs-real-ip';
 import { type Response } from 'express';
@@ -28,13 +29,26 @@ export class OfferController {
   ) { }
 
   @Get()
-  async getOffers(@Query(new ValidationPipe({ transform: true })) query: FindAllParams, @RealIP() ip: string) {
+  @ApiOperation({ summary: 'Get all offers' })
+  @ApiResponse({ status: 200, description: 'List of offers' })
+  async getOffers(
+    @Query(new ValidationPipe({ transform: true })) query: FindAllParams,
+    @RealIP() ip: string,
+  ) {
     return await this.offerService.findAll(query, ip);
   }
 
   @Get('/callback')
   @UseGuards(CallBackGuard)
   @UsePipes(new ValidationPipe({ transform: true }))
+  @ApiOperation({ summary: 'Handle offer callback (used by external systems)' })
+  @ApiQuery({ name: 'uid', required: true })
+  @ApiQuery({ name: 'offerState', required: true })
+  @ApiQuery({ name: 'offerId', required: true })
+  @ApiQuery({ name: 'taskId', required: true })
+  @ApiQuery({ name: 'reward', required: true, type: Number })
+  @ApiQuery({ name: 'tranId', required: true })
+  @ApiResponse({ status: 200, description: 'Callback processed successfully' })
   async CallBack(@Query() { uid, offerState, offerId, taskId, reward, tranId }: CallBackQueryOffer) {
     const userOffer = await this.userOfferService.findOneByGameId(uid, offerId);
     const user = await this.userService.findOne(uid);
@@ -117,7 +131,12 @@ export class OfferController {
     return null;
   }
 
+
   @Get('/:offerId/redirect/users/:userUid')
+  @ApiParam({ name: 'offerId', type: 'string' })
+  @ApiParam({ name: 'userUid', type: 'string' })
+  @ApiOperation({ summary: 'Redirect user to external offer URL' })
+  @ApiResponse({ status: 302, description: 'Redirect to external offer URL' })
   async redirectToExternal(@Res() res: Response, @Param() params: { userUid: string, offerId: string }) {
     const { userUid, offerId } = params;
 
@@ -155,6 +174,8 @@ export class OfferController {
 
   @Get(':id')
   @UseGuards(FirebaseAuthGuard)
+  @ApiOperation({ summary: 'Get specific offer with tasks' })
+  @ApiResponse({ status: 200, description: 'Detailed offer with tasks', type: OfferWithTasks })
   async getOffer(@Req() req: ReqWithUser, @Param('id') id: string): Promise<OfferWithTasks> {
     const objectId = new ObjectId(id);
     const offer = await this.offerService.findOfferById(objectId);

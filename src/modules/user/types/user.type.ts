@@ -1,11 +1,25 @@
-export interface UserStatistic {
-    earnings: {
-        earning: number;
-        referral: number;
-        last30days: number;
-    };
-    countUserReffer: number;
-    countCompletedOffers: number;
+import { ApiProperty } from '@nestjs/swagger';
+
+class EarningsDto {
+  @ApiProperty()
+  earning: number;
+
+  @ApiProperty()
+  last30days: number;
+
+  @ApiProperty()
+  referral: number;
+}
+
+export class UserStatistic {
+  @ApiProperty({ type: EarningsDto })
+  earnings: EarningsDto;
+
+  @ApiProperty()
+  countUserReffer: number;
+
+  @ApiProperty()
+  countCompletedOffers: number;
 }
 
 export interface User {

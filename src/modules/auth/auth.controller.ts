@@ -2,6 +2,7 @@ import { BadRequestException, Controller, Get, HttpStatus, Ip, Logger, Req, Res,
 import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { type Response, type Request } from 'express';
 import { RealIP } from 'nestjs-real-ip';
+import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { APP_CONSTANTS } from '@/constants';
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { authContract } from '@/api-contracts';
@@ -20,6 +21,15 @@ export class AuthController {
   ) { }
 
   @TsRestHandler(authContract.login)
+  @ApiOperation({ summary: 'Login and set session cookie' })
+  @ApiResponse({
+    status: 200,
+    description: 'Successful login, sets session cookie',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - invalid token',
+  })
   public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request, @RealIP() ip: string) {
     return tsRestHandler(authContract.login, async ({ headers }) => {
       const accessToken = headers.authorization.replace('Bearer ', '');
@@ -75,6 +85,15 @@ export class AuthController {
   }
 
   @TsRestHandler(authContract.me)
+  @ApiOperation({ summary: 'Get authenticated user data' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns user data if authenticated',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - token missing or invalid',
+  })
   @UseGuards(FirebaseAuthGuardMe)
   public async me(@Req() req: ReqWithUser) {
     return tsRestHandler(authContract.me, async () => {
@@ -116,6 +135,11 @@ export class AuthController {
   }
 
   @TsRestHandler(authContract.logout)
+  @ApiOperation({ summary: 'Logout and clear session cookie' })
+  @ApiResponse({
+    status: 200,
+    description: 'Successfully logged out',
+  })
   @UseGuards(FirebaseAuthGuard)
   public async logout(@Req() req: ReqWithUser, @Res({ passthrough: true }) res: Response) {
     return tsRestHandler(authContract.logout, async () => {
@@ -145,6 +169,21 @@ export class AuthController {
   }
 
   @Get('auth/sign-up')
+  @ApiOperation({ summary: 'Check sign-up rate limit' })
+  @ApiResponse({
+    status: 200,
+    description: 'Allowed to proceed with sign-up',
+    schema: {
+      example: { message: 'Reset password email sent' },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Rate limit exceeded',
+    schema: {
+      example: { message: 'Please wait a few seconds before attempting to register again.' },
+    },
+  })
   async signUp(@Ip() ip: string) {
     const check = await this.requestsLogsService.checkRequestRateLimit(ip, APP_CONSTANTS.SIGN_IN_INTERVAL);
     if (!check) {

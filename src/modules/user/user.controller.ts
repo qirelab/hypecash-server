@@ -3,6 +3,7 @@ import {
   UseGuards, Req, ForbiddenException, Post, BadRequestException, Ip,
   Query,
 } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { type Response } from 'express';
 import { APP_CONSTANTS } from '@/constants';
 import { EmailService } from '@/modules/email/email.service';
@@ -20,7 +21,10 @@ import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
 import { UserStatistic } from './types/user.type';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { SendVerificationDto } from './dto/send-verification.dto';
 
+@ApiTags('Users')
 @Controller('users')
 export class UserController {
   constructor(
@@ -34,12 +38,16 @@ export class UserController {
   ) { }
 
   @Get()
+  @ApiOperation({ summary: 'Get all users' })
+  @ApiResponse({ status: 200, description: 'List of users', type: [User] })
   async getAllUsers(): Promise<User[]> {
     return await this.userService.findAll();
   }
 
   @Patch(':id')
   @UseGuards(FirebaseAuthGuard)
+  @ApiOperation({ summary: 'Update user by ID' })
+  @ApiResponse({ status: 200, description: 'User updated', type: User })
   async updateUser(@Req() req: ReqWithUser, @Param('id') id: string, @Body() userData: UpdateUserDto): Promise<User | string> {
     if (req.user.uid !== id) throw new ForbiddenException();
     const updatedUser = await this.userService.update(id, userData);
@@ -51,6 +59,8 @@ export class UserController {
 
   @Delete(':id')
   @UseGuards(FirebaseAuthGuard)
+  @ApiOperation({ summary: 'Delete user by ID' })
+  @ApiResponse({ status: 200, description: 'User deleted' })
   async deleteUser(@Req() req: ReqWithUser, @Param('id') id: string, @Res() res: Response): Promise<void> {
     if (req.user.uid !== id) throw new ForbiddenException();
     await this.userService.delete(id);
@@ -64,22 +74,24 @@ export class UserController {
 
   @Post('send-verification')
   @UseGuards(FirebaseAuthGuard)
-  async sendVerification(@Req() req: ReqWithUser, @Body() body: { token: string }, @Ip() ip: string) {
+  @ApiOperation({ summary: 'Send verification email' })
+  @ApiResponse({ status: 201, description: 'Verification email sent' })
+  async sendVerification(@Req() req: ReqWithUser, @Body() body: SendVerificationDto, @Ip() ip: string) {
     await this.authService.checkCaptchaToken(body.token);
     const check = await this.requestsLogsService.checkRequestRateLimit(ip, APP_CONSTANTS.VERIFICATION_EMAIL_INTERVAL);
     if (!check) {
       throw new BadRequestException('You can resend the confirmation email after 10 minutes');
     }
-    const {
-      user: { email },
-    } = req;
+    const { email } = req.user;
     const verificationLink = await this.authService.generateEmailVerificationLink(email);
     await this.emailService.sendVerificationEmail(email, verificationLink);
     return { message: 'Verification email sent' };
   }
 
   @Post('reset-password')
-  async resetPassword(@Body() body: { email: string }, @Ip() ip: string) {
+  @ApiOperation({ summary: 'Send reset password email' })
+  @ApiResponse({ status: 201, description: 'Reset password email sent' })
+  async resetPassword(@Body() body: ResetPasswordDto, @Ip() ip: string) {
     const check = await this.requestsLogsService.checkRequestRateLimit(ip, APP_CONSTANTS.EMAIL_REESET_PASSWORD_INTERVAL_MS);
     if (!check) {
       throw new BadRequestException('Please wait a minute before attempting this action again');
@@ -96,6 +108,8 @@ export class UserController {
 
   @Get('offers')
   @UseGuards(FirebaseAuthGuard)
+  @ApiOperation({ summary: 'Get user offers' })
+  @ApiResponse({ status: 200, description: 'User offers', type: [OfferShortInfo] })
   async getOffers(
     @Req() req: ReqWithUser,
     @Query('limit') limit?: string,
@@ -111,6 +125,8 @@ export class UserController {
 
   @Get('earnings')
   @UseGuards(FirebaseAuthGuard)
+  @ApiOperation({ summary: 'Get user earnings' })
+  @ApiResponse({ status: 200, description: 'User offers', type: [PaginatedResponse<UserOfferInfo>] })
   async getFilteredEarnings(
     @Req() req: ReqWithUser,
     @Query('status') status?: string,
@@ -126,7 +142,7 @@ export class UserController {
         offset: offset || 0,
       },
     };
-    if (type && type === 'offer') {
+    if (type === 'offer') {
       result = await this.userOfferService.getUserEarningsOffers(
         req.user.uid,
         status,
@@ -139,6 +155,8 @@ export class UserController {
 
   @Get('stats')
   @UseGuards(FirebaseAuthGuard)
+  @ApiOperation({ summary: 'Get user statistics' })
+  @ApiResponse({ status: 200, description: 'User statistics', type: UserStatistic })
   async getUserStats(@Req() req: ReqWithUser): Promise<UserStatistic> {
     const { uid } = req.user;
     const earning = await this.balanceTransactionService.getTotalEarnedByUserUid(uid);
@@ -157,6 +175,8 @@ export class UserController {
 
   @Get('cashouts')
   @UseGuards(FirebaseAuthGuard)
+  @ApiOperation({ summary: 'Get user cashout history' })
+  @ApiResponse({ status: 200, description: 'Cashout records', type: [Cashout] })
   async getUserCashout(@Req() req: ReqWithUser): Promise<Cashout[]> {
     return await this.cashoutService.findAllByUserUID(req.user.uid);
   }
