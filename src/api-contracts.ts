@@ -10,7 +10,9 @@ export const authContract = c.router(
     login: {
       method: 'POST',
       path: '/login',
-      body: c.type<null>(),
+      body: z.object({
+        referral: z.string().nullable(),
+      }),
       headers: z.object({
         authorization: z.string().startsWith('Bearer '),
       }),

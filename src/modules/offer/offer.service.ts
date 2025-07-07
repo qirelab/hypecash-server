@@ -8,6 +8,7 @@ import { TaskWithUserStatus } from '@/modules/task/types/task.type';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { UserService } from '../user/user.service';
+import { ReferralEarningService } from '../referralEarning/referralEarning.service';
 import { Offer } from './entities/offer.entity';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferMainInfo } from './types/offer.type';
@@ -37,6 +38,7 @@ export class OfferService {
     private readonly userOfferService: UserOfferService,
     private readonly balanceTransactionService: BalanceTransactionService,
     private readonly userService: UserService,
+    private readonly referralEarningService: ReferralEarningService,
   ) { }
   private isFetching = false;
 
@@ -75,6 +77,13 @@ export class OfferService {
         reason,
         relatedEntityId,
       });
+      await this.referralEarningService.findReferrerAndCreateReferralEarning(
+        userUid,
+        amount,
+        type,
+        reason,
+        relatedEntityId,
+      );
       return true;
     }
 

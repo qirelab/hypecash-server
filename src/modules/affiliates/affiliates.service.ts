@@ -1,0 +1,102 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { ReferralEarningService } from '../referralEarning/referralEarning.service';
+import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import { UserService } from '../user/user.service';
+import { UserOfferService } from '../userOffer/userOffer.service';
+import { ReferralService } from '../referral/referral.service';
+import { LeaderboardUserDto, UserReferredDto } from './types/affiliates.type';
+
+@Injectable()
+export class AffiliatesService {
+  constructor(
+    private readonly referralEarningService: ReferralEarningService,
+    private readonly balanceTransactionService: BalanceTransactionService,
+    private readonly userService: UserService,
+    private readonly userOfferService: UserOfferService,
+    private readonly referralService: ReferralService,
+  ) { }
+
+  private readonly tierCommissionMap: Record<number, number> = {
+    1: 0.05,
+    2: 0.06,
+    3: 0.07,
+    4: 0.08,
+    5: 0.09,
+    6: 0.10,
+    7: 0.15,
+    8: 0.20,
+    9: 0.25,
+    10: 0.30,
+  };
+
+  async getCommisionReferrerUserUid(referrerUserUid: string): Promise<number> {
+    const lastDateClaim = await this.balanceTransactionService.findLastAffiliateClaimDate(referrerUserUid);
+    const totalUnclaimed = await this.referralEarningService.calculateReferralEarnings(
+      referrerUserUid,
+      lastDateClaim || undefined,
+    );
+    return totalUnclaimed;
+  }
+
+  async handleClaimMoney(userUid: string, tier: number, amount: number): Promise<number> {
+    const commissionPercent = this.tierCommissionMap[tier];
+    const claimedAmount = amount * commissionPercent;
+    if (claimedAmount <= 0) {
+      throw new BadRequestException('Claimed amount must be greater than zero.');
+    }
+    const balanceChanged = await this.userService.increaseBalance(userUid, claimedAmount);
+    if (balanceChanged) {
+      await this.balanceTransactionService.createTransaction({
+        userUid,
+        amount: claimedAmount,
+        type: 'credit',
+        reason: 'affiliates_claim',
+      });
+      return claimedAmount;
+    }
+    return 0;
+  }
+
+  async getTopAffiliates(): Promise<LeaderboardUserDto[]> {
+    const allUsersClaimedMoney = await this.balanceTransactionService.getTotalAffiliateClaimsByUserWithLimit();
+    const leaderboardData: LeaderboardUserDto[] = await Promise.all(
+      allUsersClaimedMoney.map(async ({ userUid, totalAmount, position }) => {
+        const user = await this.userService.findOne(userUid);
+
+        return {
+          name: user?.name || 'Unknown',
+          avatarUrl: user?.avatarUrl || '',
+          totalEarned: totalAmount,
+          position,
+        };
+      }),
+    );
+    return leaderboardData;
+  }
+
+  async getReferralsWithOffers(uid: string): Promise<UserReferredDto[]> {
+    const referredUsersEarnedMoney = await this.referralEarningService.getReferralEarningsByReferrer(uid);
+    const allReferredUsers = await this.referralService.findAllByReferrerUserUid(uid);
+
+    const referredUsersWithInfo: UserReferredDto[] = await Promise.all(
+      allReferredUsers.map(async ({ referredUserUid }) => {
+        const user = await this.userService.findOne(referredUserUid);
+        const earnings = referredUsersEarnedMoney.find(e => e.referredUserUid === referredUserUid);
+        const countCompletedOffers = await this.userOfferService.getUserOfferCountByUserUid(referredUserUid);
+
+        return {
+          referrerUserUid: uid,
+          referredUserUid,
+          user: {
+            email: user?.email || 'Unknown',
+            avatarUrl: user?.avatarUrl || '',
+            totalEarned: earnings?.totalEarnings || 0,
+            countCompletedOffers: countCompletedOffers,
+          },
+        };
+      }),
+    );
+
+    return referredUsersWithInfo;
+  }
+}

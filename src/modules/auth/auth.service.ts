@@ -5,17 +5,22 @@ import { DecodedIdToken } from 'firebase-admin/lib/auth';
 import { UserService } from '@/modules/user/user.service';
 import { User } from '@/modules/user/entities/user.entity';
 import { authContract } from '@/api-contracts';
+import { ReferralService } from '../referral/referral.service';
 import { admin } from './firebase-admin.module';
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
-  constructor(private readonly userService: UserService) { }
+  constructor(
+    private readonly userService: UserService,
+    private readonly referralService: ReferralService,
+  ) { }
 
   public async verifyAndUpsertUser(
     accessToken: string,
     ip: string,
+    referral: string | null,
   ): Promise<{
     decodedToken: DecodedIdToken;
     userInfo: User;
@@ -33,12 +38,18 @@ export class AuthService {
         avatarUrl: avatar,
         createdAt: new Date(),
         signUpCountryCode: lookup?.country || 'BY',
-        referralLink: `${process.env.CLIENT_URI}/r/${decodedToken.uid}`,
+        referralLink: `${decodedToken.uid}`,
         private: false,
         balance: 0,
         tier: 1,
         promoEmailsOn: true,
       });
+      if (referral) {
+        const referrerUser = await this.userService.findOneByReferralLink(referral);
+        if (referrerUser && referrerUser.uid !== userInfo.uid) {
+          await this.referralService.createReferral(referrerUser.uid, userInfo.uid);
+        }
+      }
     } else {
       userInfo = await this.userService.update(userInfo.uid, {
         prevLoginAt: new Date(),

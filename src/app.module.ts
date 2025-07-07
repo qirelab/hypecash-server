@@ -21,6 +21,7 @@ import { Earning } from './modules/earning/entities/earnings.entity';
 import { Cashout } from './modules/cashout/entities/cashout.entity';
 import { ReviewModule } from './modules/review/review.module';
 import { NotificationModule } from './notification/notification.module';
+import { AffiliatesModule } from './modules/affiliates/affiliates.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { NotificationModule } from './notification/notification.module';
     EarningModule,
     CashoutModule,
     ReviewModule,
+    AffiliatesModule,
     NotificationModule,
     MailerModule.forRoot({
       transport: {

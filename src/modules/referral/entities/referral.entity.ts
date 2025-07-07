@@ -5,14 +5,11 @@ export class Referral {
   @ObjectIdColumn()
   id: ObjectId;
 
-  @ObjectIdColumn()
-  referrerUserId: ObjectId;
-
-  @ObjectIdColumn()
-  referredUserId: ObjectId;
+  @Column()
+  referrerUserUid: string;
 
   @Column()
-  rewardAmount: number;
+  referredUserUid: string;
 
   @Column({ default: 'active' })
   status: string;

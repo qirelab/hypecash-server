@@ -60,4 +60,62 @@ export class BalanceTransactionService {
     const total = transactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
     return total;
   }
+
+  async findLastAffiliateClaimDate(userUid: string): Promise<Date | null> {
+    const lastClaim = await this.balanceTransactionRepository.findOne({
+      where: {
+        userUid,
+        reason: 'affiliates_claim',
+      },
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+
+    return lastClaim?.createdAt || null;
+  }
+
+  async getTotalAffiliateClaimsByUserWithLimit(): Promise<{ userUid: string; totalAmount: number, position: number }[]> {
+    const pipeline = [
+      {
+        $match: {
+          type: 'credit',
+          reason: 'affiliates_claim',
+        },
+      },
+      {
+        $group: {
+          _id: '$userUid',
+          totalAmount: { $sum: '$amount' },
+        },
+      },
+      {
+        $setWindowFields: {
+          sortBy: { totalAmount: -1 },
+          output: {
+            position: {
+              $denseRank: {},
+            },
+          },
+        },
+      },
+      {
+        $match: {
+          position: { $lte: 20 },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          userUid: '$_id',
+          totalAmount: 1,
+          position: 1,
+        },
+      },
+    ];
+
+    return this.balanceTransactionRepositoryMongo
+      .aggregate(pipeline)
+      .toArray() as unknown as { userUid: string; totalAmount: number, position: number }[];
+  }
 }

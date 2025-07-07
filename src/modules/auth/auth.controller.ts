@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, Get, HttpStatus, Ip, Logger, Req, Res, UseGuards } from '@nestjs/common';
 import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
-import { type Response, type Request } from 'express';
+import { type Response } from 'express';
 import { RealIP } from 'nestjs-real-ip';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { APP_CONSTANTS } from '@/constants';
@@ -30,12 +30,12 @@ export class AuthController {
     status: 401,
     description: 'Unauthorized - invalid token',
   })
-  public async login(@Res({ passthrough: true }) res: Response, @Req() req: Request, @RealIP() ip: string) {
-    return tsRestHandler(authContract.login, async ({ headers }) => {
+  public async login(@Res({ passthrough: true }) res: Response, @RealIP() ip: string) {
+    return tsRestHandler(authContract.login, async ({ headers, body }) => {
       const accessToken = headers.authorization.replace('Bearer ', '');
-
+      const { referral } = body;
       try {
-        const { userInfo } = await this.authService.verifyAndUpsertUser(accessToken, ip);
+        const { userInfo } = await this.authService.verifyAndUpsertUser(accessToken, ip, referral);
         const { sessionCookie, expiresIn } = await this.authService.createSessionCookie(accessToken);
         const { emailVerified } = await admin.auth().getUser(userInfo.uid);
         res.cookie('session', sessionCookie, {

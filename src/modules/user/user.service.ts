@@ -22,6 +22,12 @@ export class UserService {
     });
   }
 
+  async findOneByReferralLink(referralLink: string): Promise<User | undefined> {
+    return await this.userRepository.findOne({
+      where: { referralLink },
+    });
+  }
+
   async increaseBalance(uid: string, amount: number): Promise<number | null> {
     const result = await this.userRepositoryMongo.findOneAndUpdate(
       { uid },
