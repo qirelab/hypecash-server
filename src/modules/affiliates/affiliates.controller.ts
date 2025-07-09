@@ -137,7 +137,6 @@ export class AffiliatesController {
     type: [ChartEarningDto],
   })
   @UseGuards(FirebaseAuthGuard)
-  @UseInterceptors(CacheInterceptorByUid)
   async getChartEarnings(@Req() req: ReqWithUser, @Query() query: ChartQueryDto): Promise<ChartEarningDto[]> {
     const { uid } = req.user;
     const lastDays = query.lastdays || 30;
