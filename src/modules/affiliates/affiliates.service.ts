@@ -35,7 +35,7 @@ export class AffiliatesService {
       referrerUserUid,
       lastDateClaim || undefined,
     );
-    return totalUnclaimed;
+    return totalUnclaimed < 0 ? 0 : totalUnclaimed;
   }
 
   async handleClaimMoney(userUid: string, tier: number, amount: number): Promise<number> {
@@ -64,6 +64,7 @@ export class AffiliatesService {
         const user = await this.userService.findOne(userUid);
 
         return {
+          uid: userUid,
           name: user?.name || 'Unknown',
           avatarUrl: user?.avatarUrl || '',
           totalEarned: totalAmount,

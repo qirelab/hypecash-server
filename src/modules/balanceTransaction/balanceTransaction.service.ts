@@ -118,4 +118,37 @@ export class BalanceTransactionService {
       .aggregate(pipeline)
       .toArray() as unknown as { userUid: string; totalAmount: number, position: number }[];
   }
+
+  async calculateReferralClaims(userUid: string): Promise<number> {
+    const result = await this.balanceTransactionRepositoryMongo.aggregate([
+      {
+        $match: {
+          userUid,
+          type: 'credit',
+          reason: 'affiliates_claim',
+        },
+      },
+      {
+        $project: {
+          amount: 1,
+          type: 1,
+          signedAmount: {
+            $cond: [
+              { $eq: ['$type', 'credit'] },
+              '$amount',
+              { $multiply: ['$amount', -1] },
+            ],
+          },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: '$signedAmount' },
+        },
+      },
+    ]).toArray() as unknown as { total: number }[];
+
+    return result[0]?.total || 0;
+  }
 }

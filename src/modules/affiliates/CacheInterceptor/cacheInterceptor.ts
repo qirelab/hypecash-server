@@ -21,3 +21,11 @@ export class CacheInterceptorReferredByUid extends CacheInterceptor {
     return `affiliates-referred-${uid}`;
   }
 }
+
+@Injectable()
+export class CacheInterceptorLeaderboardUser extends CacheInterceptor {
+  trackBy(context: ExecutionContext): string | undefined {
+    const request = context.switchToHttp().getRequest();
+    return `affiliates-leaderboard-${request.params.uid}`;
+  }
+}

@@ -1,13 +1,23 @@
-import { Controller, Get, Inject, Post, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Inject, NotFoundException, Param, Post, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { CACHE_MANAGER, CacheInterceptor, CacheTTL } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
+import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
 import { ReferralEarningService } from '../referralEarning/referralEarning.service';
 import { ReferralService } from '../referral/referral.service';
 import { UserService } from '../user/user.service';
-import { ClaimReferralDto, LeaderboardUserDto, UserAffiliatesStatsDto, UserReferredDto } from './types/affiliates.type';
+import { UserOfferService } from '../userOffer/userOffer.service';
+import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import {
+  ClaimReferralDto, LeaderboardEntryResponseDto,
+  LeaderboardUserDto, LeaderboardUserProfileDto,
+  ReferrerUserPublicDto, UserAffiliatesStatsDto, UserReferredDto,
+} from './types/affiliates.type';
 import { AffiliatesService } from './affiliates.service';
-import { CacheInterceptorByUid, CacheInterceptorReferredByUid } from './CacheInterceptor/cacheInterceptor';
+import {
+  CacheInterceptorByUid, CacheInterceptorLeaderboardUser,
+  CacheInterceptorReferredByUid,
+} from './CacheInterceptor/cacheInterceptor';
 
 @Controller('affiliates')
 export class AffiliatesController {
@@ -15,6 +25,8 @@ export class AffiliatesController {
     private readonly referralEarningService: ReferralEarningService,
     private readonly affiliatesService: AffiliatesService,
     private readonly referralService: ReferralService,
+    private readonly userOfferService: UserOfferService,
+    private readonly balanceTransactionService: BalanceTransactionService,
     private readonly userService: UserService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
   ) { }
@@ -23,6 +35,8 @@ export class AffiliatesController {
   @UseGuards(FirebaseAuthGuard)
   @UseInterceptors(CacheInterceptorByUid)
   @CacheTTL(10 * 60 * 1000)
+  @ApiOperation({ summary: 'Get affiliate statistics for the current user' })
+  @ApiResponse({ status: 200, type: UserAffiliatesStatsDto })
   async getUserStats(@Req() req: ReqWithUser): Promise<UserAffiliatesStatsDto> {
     const { uid } = req.user;
     const thirtyDaysAgo = new Date();
@@ -33,9 +47,9 @@ export class AffiliatesController {
     const countUserReffer = await this.referralService.getCountReferredUsers(uid);
     return {
       earnings: {
-        total,
+        total: total < 0 ? 0 : total,
         commission,
-        last30days,
+        last30days: last30days < 0 ? 0 : last30days,
       },
       countUserReffer,
     };
@@ -45,14 +59,66 @@ export class AffiliatesController {
   @UseGuards(FirebaseAuthGuard)
   @UseInterceptors(CacheInterceptorReferredByUid)
   @CacheTTL(10 * 60 * 1000)
+  @ApiOperation({ summary: 'Get list of users referred by the current user' })
+  @ApiResponse({ status: 200, type: [UserReferredDto] })
   async getUserAffiliates(@Req() req: ReqWithUser): Promise<UserReferredDto[]> {
     const { uid } = req.user;
     return await this.affiliatesService.getReferralsWithOffers(uid);
   }
 
+  @Get('leaderboard/:uid')
+  @UseGuards(FirebaseAuthGuard)
+  @UseInterceptors(CacheInterceptorLeaderboardUser)
+  @CacheTTL(10 * 60 * 1000)
+  @ApiOperation({ summary: 'Get leaderboard statistics for a specific user by UID' })
+  @ApiParam({ name: 'uid', description: 'User UID' })
+  @ApiResponse({ status: 200, type: LeaderboardEntryResponseDto })
+  async getUserReferralEarnings(@Param() { uid }: { uid: string }): Promise<LeaderboardEntryResponseDto> {
+    const user = await this.userService.findOne(uid);
+    if (!user) {
+      throw new NotFoundException(`User not found`);
+    }
+
+    let referrerUser: ReferrerUserPublicDto | null = null;
+    const leaderboardUser: LeaderboardUserProfileDto = {
+      avatarUrl: user.avatarUrl,
+      name: user.name,
+      statistic: null,
+    };
+
+    if (!user.private) {
+      const totalEarned = await this.balanceTransactionService.calculateReferralClaims(uid);
+      const countCompletedOffers = await this.userOfferService.getUserOfferCountByUserUid(uid);
+
+      leaderboardUser.statistic = {
+        totalEarned: totalEarned < 0 ? 0 : totalEarned,
+        countCompletedOffers,
+      };
+
+      const referrerRecord = await this.referralService.findByReferredUserUid(uid);
+      if (referrerRecord) {
+        const referrer = await this.userService.findOne(referrerRecord.referrerUserUid);
+        if (referrer) {
+          referrerUser = {
+            avatarUrl: referrer.avatarUrl,
+            email: referrer.email,
+          };
+        }
+      }
+    }
+
+    return {
+      isPrivate: user.private,
+      leaderboardUser,
+      referrerUser,
+    };
+  }
+
   @Get('leaderboard')
   @UseInterceptors(CacheInterceptor)
   @CacheTTL(10 * 60 * 1000)
+  @ApiOperation({ summary: 'Get leaderboard of top affiliates' })
+  @ApiResponse({ status: 200, type: [LeaderboardUserDto] })
   async getLeaderboard(): Promise<LeaderboardUserDto[]> {
     const leaderboardData = await this.affiliatesService.getTopAffiliates();
     return leaderboardData;
@@ -60,6 +126,8 @@ export class AffiliatesController {
 
   @Post()
   @UseGuards(FirebaseAuthGuard)
+  @ApiOperation({ summary: 'Claim referral earnings for the current user' })
+  @ApiResponse({ status: 200, type: ClaimReferralDto })
   async claimReferralMoney(@Req() req: ReqWithUser): Promise<ClaimReferralDto> {
     const { uid } = req.user;
     const commission = await this.affiliatesService.getCommisionReferrerUserUid(uid);
