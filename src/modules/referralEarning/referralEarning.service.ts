@@ -116,4 +116,60 @@ export class ReferralEarningService {
       .aggregate(pipeline)
       .toArray() as unknown as { referredUserUid: string; totalEarnings: number }[];
   }
+
+  async getChartEarnings(referrerUserUid: string, lastDays: number = 30): Promise<
+    { amount: number; createAt: Date }[]
+  > {
+    const fromDate = new Date();
+    fromDate.setDate(fromDate.getDate() - lastDays);
+
+    const pipeline = [
+      {
+        $match: {
+          referrerUserUid,
+          createdAt: { $gte: fromDate },
+        },
+      },
+      {
+        $project: {
+          amount: 1,
+          type: 1,
+          signedAmount: {
+            $cond: [
+              { $eq: ['$type', 'credit'] },
+              '$amount',
+              { $multiply: ['$amount', -1] },
+            ],
+          },
+          dateOnly: {
+            $dateToString: {
+              format: '%Y-%m-%d',
+              date: '$createdAt',
+            },
+          },
+        },
+      },
+      {
+        $group: {
+          _id: '$dateOnly',
+          totalAmount: { $sum: '$signedAmount' },
+          date: { $first: '$dateOnly' },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          amount: '$totalAmount',
+          createAt: { $dateFromString: { dateString: '$date' } },
+        },
+      },
+      {
+        $sort: { createAt: 1 },
+      },
+    ];
+
+    return this.referralEarningRepositoryMongo
+      .aggregate(pipeline)
+      .toArray() as unknown as { amount: number; createAt: Date }[];
+  }
 }

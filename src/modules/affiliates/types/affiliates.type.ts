@@ -54,6 +54,18 @@ export class LeaderboardUserDto {
   position: number;
 }
 
+export class ChartEarningDto {
+  @ApiProperty()
+  amount: number;
+  @ApiProperty()
+  createAt: Date;
+}
+
+export class ChartQueryDto {
+  @ApiProperty()
+  lastdays?: number;
+}
+
 export class LeaderboardUserProfileStatisticDto {
   @ApiProperty()
   totalEarned: number;

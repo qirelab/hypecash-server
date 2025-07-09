@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, NotFoundException, Param, Post, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Inject, Post, Req, UseGuards, UseInterceptors, Query, NotFoundException, Param } from '@nestjs/common';
 import { CACHE_MANAGER, CacheInterceptor, CacheTTL } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
@@ -6,13 +6,19 @@ import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.gua
 import { ReferralEarningService } from '../referralEarning/referralEarning.service';
 import { ReferralService } from '../referral/referral.service';
 import { UserService } from '../user/user.service';
+import {
+  ClaimReferralDto,
+  LeaderboardUserDto,
+  UserAffiliatesStatsDto,
+  UserReferredDto,
+  ChartEarningDto,
+  ChartQueryDto,
+  LeaderboardEntryResponseDto,
+  LeaderboardUserProfileDto,
+  ReferrerUserPublicDto,
+} from './types/affiliates.type';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
-import {
-  ClaimReferralDto, LeaderboardEntryResponseDto,
-  LeaderboardUserDto, LeaderboardUserProfileDto,
-  ReferrerUserPublicDto, UserAffiliatesStatsDto, UserReferredDto,
-} from './types/affiliates.type';
 import { AffiliatesService } from './affiliates.service';
 import {
   CacheInterceptorByUid, CacheInterceptorLeaderboardUser,
@@ -122,6 +128,20 @@ export class AffiliatesController {
   async getLeaderboard(): Promise<LeaderboardUserDto[]> {
     const leaderboardData = await this.affiliatesService.getTopAffiliates();
     return leaderboardData;
+  }
+
+  @Get('chart')
+  @ApiResponse({
+    status: 200,
+    description: 'Chart earnings data retrieved successfully',
+    type: [ChartEarningDto],
+  })
+  @UseGuards(FirebaseAuthGuard)
+  @UseInterceptors(CacheInterceptorByUid)
+  async getChartEarnings(@Req() req: ReqWithUser, @Query() query: ChartQueryDto): Promise<ChartEarningDto[]> {
+    const { uid } = req.user;
+    const lastDays = query.lastdays || 30;
+    return await this.referralEarningService.getChartEarnings(uid, lastDays);
   }
 
   @Post()
