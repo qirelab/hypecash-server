@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { getNextEligibleTier, getTierInfo } from '@/utils/utils';
 import { ReferralEarningService } from '../referralEarning/referralEarning.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { UserService } from '../user/user.service';
@@ -16,19 +17,6 @@ export class AffiliatesService {
     private readonly referralService: ReferralService,
   ) { }
 
-  private readonly tierCommissionMap: Record<number, number> = {
-    1: 0.05,
-    2: 0.06,
-    3: 0.07,
-    4: 0.08,
-    5: 0.09,
-    6: 0.10,
-    7: 0.15,
-    8: 0.20,
-    9: 0.25,
-    10: 0.30,
-  };
-
   async getCommisionReferrerUserUid(referrerUserUid: string): Promise<number> {
     const lastDateClaim = await this.balanceTransactionService.findLastAffiliateClaimDate(referrerUserUid);
     const totalUnclaimed = await this.referralEarningService.calculateReferralEarnings(
@@ -38,9 +26,24 @@ export class AffiliatesService {
     return totalUnclaimed < 0 ? 0 : totalUnclaimed;
   }
 
+  async checkTier(
+    uid: string,
+    currentTier: number,
+    totalEarned: number,
+    totalEarnedLast30Days: number,
+  ): Promise<number> {
+    if (totalEarned <= 0 || currentTier == null) return currentTier;
+
+    const nextTier = getNextEligibleTier(currentTier, totalEarned, totalEarnedLast30Days);
+    if (!nextTier || nextTier === currentTier) return currentTier;
+
+    await this.userService.updateUserTier(uid, nextTier);
+    return nextTier;
+  }
+
   async handleClaimMoney(userUid: string, tier: number, amount: number): Promise<number> {
-    const commissionPercent = this.tierCommissionMap[tier];
-    const claimedAmount = amount * commissionPercent;
+    const { percent } = getTierInfo(tier);
+    const claimedAmount = amount * percent;
     if (claimedAmount <= 0) {
       throw new BadRequestException('Claimed amount must be greater than zero.');
     }

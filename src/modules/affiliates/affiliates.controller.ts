@@ -6,6 +6,8 @@ import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.gua
 import { ReferralEarningService } from '../referralEarning/referralEarning.service';
 import { ReferralService } from '../referral/referral.service';
 import { UserService } from '../user/user.service';
+import { UserOfferService } from '../userOffer/userOffer.service';
+import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import {
   ClaimReferralDto,
   LeaderboardUserDto,
@@ -17,8 +19,6 @@ import {
   LeaderboardUserProfileDto,
   ReferrerUserPublicDto,
 } from './types/affiliates.type';
-import { UserOfferService } from '../userOffer/userOffer.service';
-import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { AffiliatesService } from './affiliates.service';
 import {
   CacheInterceptorByUid, CacheInterceptorLeaderboardUser,
@@ -47,8 +47,10 @@ export class AffiliatesController {
     const { uid } = req.user;
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const user = await this.userService.findOne(uid);
     const last30days = await this.referralEarningService.calculateReferralEarnings(uid, thirtyDaysAgo);
     const total = await this.referralEarningService.calculateReferralEarnings(uid);
+    await this.affiliatesService.checkTier(uid, user.tier, total, last30days);
     const commission = await this.affiliatesService.getCommisionReferrerUserUid(uid);
     const countUserReffer = await this.referralService.getCountReferredUsers(uid);
     return {

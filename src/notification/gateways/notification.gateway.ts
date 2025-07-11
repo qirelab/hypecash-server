@@ -32,6 +32,10 @@ export class NotificationsGateway {
     this.server.to(`user-${uid}`).emit('updateBalance', balance);
   }
 
+  sendUpdateTier(uid: string, newTier: number) {
+    this.server.to(`user-${uid}`).emit('updateTier', newTier);
+  }
+
   sendUpdateOffer(uid: string, offerId: string) {
     this.server.to(`user-${uid}`).emit('updateOffer', offerId);
   }

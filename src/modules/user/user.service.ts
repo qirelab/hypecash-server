@@ -112,6 +112,19 @@ export class UserService {
     return existingUser;
   }
 
+  async updateUserTier(uid: string, newTier: number): Promise<User | undefined> {
+    const user = await this.userRepository.findOneBy({ uid });
+
+    if (!user) {
+      return undefined;
+    }
+
+    user.tier = newTier;
+    const result = await this.userRepository.save(user);
+    this.notificationGateway.sendUpdateTier(uid, newTier);
+    return result;
+  }
+
   async checkBalance(uid: string, amount: number): Promise<boolean> {
     const user = await this.findOne(uid);
     if (!user) {
