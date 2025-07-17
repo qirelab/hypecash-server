@@ -119,14 +119,14 @@ export class AuthService {
 
   async generateEmailVerificationLink(email: string): Promise<string> {
     const actionCodeSettings = {
-      url: `${process.env.CLIENT_URI}/profile?emailverified=true`,
+      url: `${process.env.CLIENT_URI.split(',')[0]}/profile?emailverified=true`,
     };
     return await admin.auth().generateEmailVerificationLink(email, actionCodeSettings);
   }
 
   async generatePasswordResetLink(email: string): Promise<string> {
     const actionCodeSettings = {
-      url: process.env.CLIENT_URI,
+      url: process.env.CLIENT_URI.split(',')[0],
     };
     return await admin.auth().generatePasswordResetLink(email, actionCodeSettings);
   }

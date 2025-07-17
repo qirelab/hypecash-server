@@ -92,22 +92,18 @@ export class UserController {
   @ApiOperation({ summary: 'Send reset password email' })
   @ApiResponse({ status: 201, description: 'Reset password email sent' })
   async resetPassword(@Body() body: ResetPasswordDto, @Ip() ip: string) {
-    try {
-      const check = await this.requestsLogsService.checkRequestRateLimit(ip, APP_CONSTANTS.EMAIL_REESET_PASSWORD_INTERVAL_MS);
-      if (!check) {
-        throw new BadRequestException('Please wait a minute before attempting this action again');
-      }
-      const { email } = body;
-      const user = await this.userService.findOneByEmail(email);
-      if (!user) {
-        throw new BadRequestException('Email does not exist');
-      }
-      const verificationLink = await this.authService.generatePasswordResetLink(email);
-      await this.emailService.sendResetPasswordEmail(email, verificationLink, user.name);
-      return { message: 'Reset password email sent' };
-    } catch (error) {
-      throw new BadRequestException(error.message);
+    const check = await this.requestsLogsService.checkRequestRateLimit(ip, APP_CONSTANTS.EMAIL_REESET_PASSWORD_INTERVAL_MS);
+    if (!check) {
+      throw new BadRequestException('Please wait a minute before attempting this action again');
     }
+    const { email } = body;
+    const user = await this.userService.findOneByEmail(email);
+    if (!user) {
+      throw new BadRequestException('Email does not exist');
+    }
+    const verificationLink = await this.authService.generatePasswordResetLink(email);
+    await this.emailService.sendResetPasswordEmail(email, verificationLink, user.name);
+    return { message: 'Reset password email sent' };
   }
 
   @Get('offers')
