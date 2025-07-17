@@ -125,15 +125,10 @@ export class AuthService {
   }
 
   async generatePasswordResetLink(email: string): Promise<string> {
-    try {
-      const actionCodeSettings = {
-        url: process.env.CLIENT_URI.split(',')[0],
-      };
-      return await admin.auth().generatePasswordResetLink(email, actionCodeSettings);
-    } catch (error) {
-      throw new BadRequestException(error.message + process.env.CLIENT_URI.split(',')[0]);
-    }
-
+    const actionCodeSettings = {
+      url: process.env.CLIENT_URI.split(',')[0],
+    };
+    return await admin.auth().generatePasswordResetLink(email, actionCodeSettings);
   }
 
   async checkCaptchaToken(token: string): Promise<void> {
