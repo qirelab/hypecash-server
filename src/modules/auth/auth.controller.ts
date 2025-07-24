@@ -174,7 +174,7 @@ export class AuthController {
     status: 200,
     description: 'Allowed to proceed with sign-up',
     schema: {
-      example: { message: 'Reset password email sent' },
+      example: { message: 'interval checked' },
     },
   })
   @ApiResponse({
@@ -189,6 +189,6 @@ export class AuthController {
     if (!check) {
       throw new BadRequestException('Please wait a few seconds before attempting to register again.');
     }
-    return { message: 'Reset password email sent' };
+    return { message: 'interval checked' };
   }
 }
