@@ -1,6 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsOptional } from 'class-validator';
 
 export class SendVerificationDto {
   @ApiProperty()
-  token: string;
+  @IsOptional()
+  @IsString()
+  token?: string;
 }
