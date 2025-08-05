@@ -11,7 +11,8 @@ import { CashoutController } from './cashout.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Cashout, User]),
+    TypeOrmModule.forFeature([User], 'postgres'),
+    TypeOrmModule.forFeature([Cashout], 'mongo'),
     forwardRef(() => UserModule),
     NotificationModule,
     BalanceTransactionModule],

@@ -12,7 +12,7 @@ import { OfferController } from './offer.controller';
 import { Offer } from './entities/offer.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Offer]),
+  imports: [TypeOrmModule.forFeature([Offer], 'mongo'),
     forwardRef(() => UserModule), ScheduleModule.forRoot(),
     TaskModule, UserOfferModule, NotificationModule, BalanceTransactionModule, ReferralEarningModule],
   controllers: [OfferController],

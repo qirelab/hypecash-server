@@ -1,15 +1,14 @@
-import { Entity, ObjectIdColumn, Column } from 'typeorm';
-import { ObjectId } from 'mongodb';
+import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
 
-@Entity('balanceTransactions')
+@Entity('balance_transactions')
 export class BalanceTransaction {
-  @ObjectIdColumn()
-  _id: ObjectId;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
   @Column()
   userUid: string;
 
-  @Column()
+  @Column('numeric')
   amount: number;
 
   @Column()
@@ -21,6 +20,6 @@ export class BalanceTransaction {
   @Column({ nullable: true })
   relatedEntityId?: string;
 
-  @Column()
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;
 }

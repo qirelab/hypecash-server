@@ -14,9 +14,9 @@ interface UserEarningsWhereConditions {
 @Injectable()
 export class UserOfferService {
   constructor(
-    @InjectRepository(UserOffer)
+    @InjectRepository(UserOffer, 'mongo')
     private readonly userOfferRepository: Repository<UserOffer>,
-    @InjectRepository(UserOffer)
+    @InjectRepository(UserOffer, 'mongo')
     private readonly userOfferRepositoryMongo: MongoRepository<UserOffer>,
   ) { }
 

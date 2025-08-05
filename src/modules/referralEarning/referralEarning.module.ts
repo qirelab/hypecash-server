@@ -6,7 +6,7 @@ import { ReferralEarningService } from './referralEarning.service';
 import { ReferralEarning } from './entities/referralEarning.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ReferralEarning]), ReferralModule, forwardRef(() => UserModule)],
+  imports: [TypeOrmModule.forFeature([ReferralEarning], 'mongo'), ReferralModule, forwardRef(() => UserModule)],
   providers: [ReferralEarningService],
   exports: [ReferralEarningService],
 })

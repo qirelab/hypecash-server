@@ -1,11 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('reviews')
 export class Review {
   @ApiProperty({ type: String })
-  @ObjectIdColumn()
-  id: ObjectId;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
   @ApiProperty()
   @Column()
@@ -16,7 +16,7 @@ export class Review {
   text: string;
 
   @ApiProperty()
-  @Column()
+  @Column('int')
   rating: number;
 
   @ApiProperty()
@@ -24,7 +24,7 @@ export class Review {
   author: string;
 
   @ApiProperty()
-  @Column({ default: new Date() })
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   date: Date;
 
   @ApiProperty()

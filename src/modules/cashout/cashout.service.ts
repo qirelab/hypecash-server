@@ -23,7 +23,7 @@ interface AggregationResult {
 export class CashoutService {
   private client: paypal.core.PayPalHttpClient;
   constructor(
-    @InjectRepository(Cashout)
+    @InjectRepository(Cashout, 'mongo')
     private readonly cashoutRepository: MongoRepository<Cashout>,
     private readonly userService: UserService,
     private readonly notificationsGateway: NotificationsGateway,

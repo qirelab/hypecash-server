@@ -4,7 +4,7 @@ import { ReferralService } from './referral.service';
 import { Referral } from './entities/referral.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Referral])],
+  imports: [TypeOrmModule.forFeature([Referral], 'postgres')],
   providers: [ReferralService],
   exports: [ReferralService],
 })

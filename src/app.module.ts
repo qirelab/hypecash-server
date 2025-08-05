@@ -22,6 +22,7 @@ import { Cashout } from './modules/cashout/entities/cashout.entity';
 import { ReviewModule } from './modules/review/review.module';
 import { NotificationModule } from './notification/notification.module';
 import { AffiliatesModule } from './modules/affiliates/affiliates.module';
+import { TestModule } from './modules/test/test.module';
 
 @Module({
   imports: [
@@ -30,7 +31,12 @@ import { AffiliatesModule } from './modules/affiliates/affiliates.module';
       serveRoot: '/api/v1/public/',
     }),
     DatabaseModule,
-    TypeOrmModule.forFeature([User, Offer, RequestsLogs, Earning, Cashout]),
+    TypeOrmModule.forFeature([User, RequestsLogs], 'postgres'),
+    TypeOrmModule.forFeature(
+      [Earning, Cashout, Offer],
+      'mongo',
+    ),
+    TestModule,
     UserModule,
     AuthModule,
     SteamModule,

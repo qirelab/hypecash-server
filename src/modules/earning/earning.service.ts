@@ -6,7 +6,7 @@ import { Earning } from './entities/earnings.entity';
 @Injectable()
 export class EarningService {
   constructor(
-    @InjectRepository(Earning)
+    @InjectRepository(Earning, 'mongo')
     private readonly earningRepository: Repository<Earning>,
   ) { }
 

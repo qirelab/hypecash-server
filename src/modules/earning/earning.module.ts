@@ -10,7 +10,7 @@ import { EarningController } from './earning.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Earning, Cashout]),
+    TypeOrmModule.forFeature([Earning, Cashout], 'mongo'),
     forwardRef(() => UserModule),
     forwardRef(() => CashoutModule),
     NotificationModule,
