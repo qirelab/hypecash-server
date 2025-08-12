@@ -1,15 +1,15 @@
-import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn } from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
 import { User } from '@/modules/user/entities/user.entity';
 
 @Entity('cashouts')
 export class Cashout {
   @ApiProperty({ type: String })
-  @ObjectIdColumn()
-  _id: ObjectId;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
   @ApiProperty()
-  @Column()
+  @Column({ type: 'numeric'})
   amount: number;
 
   @ApiProperty()
@@ -21,7 +21,7 @@ export class Cashout {
   email: string;
 
   @ApiProperty()
-  @Column()
+  @Column({ type: 'varchar', length: 50, default: 'pending' })
   status: string;
 
   @ApiProperty()
@@ -33,6 +33,21 @@ export class Cashout {
   completedAt: Date;
 
   @ApiProperty()
-  @Column(() => User)
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @ApiProperty()
+  @UpdateDateColumn()
+  updatedAt: Date;
+
+  @ApiProperty()
+  @Column()
+  userId: string;
+
+  @ApiProperty({ type: () => User })
+  @ManyToOne(() => User, user => user.cashouts, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'userId', referencedColumnName: 'uid' })
   user: User;
 }

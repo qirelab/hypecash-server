@@ -78,13 +78,13 @@ export class CashoutController {
         resource: { transaction_status, payout_batch_id },
       } = body;
       const {
-        _id,
+        id,
         amount,
         user: { uid },
       } = await this.cashoutService.findAllWithFilters({ transactionId: payout_batch_id });
 
       if (['SUCCESS', 'UNCLAIMED', 'ONHOLD'].includes(transaction_status)) {
-        await this.cashoutService.update(_id, {
+        await this.cashoutService.update(id, {
           status: transaction_status.toLowerCase(),
           completedAt: new Date(),
         });
@@ -98,7 +98,7 @@ export class CashoutController {
           type: 'credit',
           reason: `cashout ${transaction_status.toLowerCase()}`,
         });
-        await this.cashoutService.update(_id, {
+        await this.cashoutService.update(id, {
           status: transaction_status.toLowerCase(),
           completedAt: new Date(),
         });

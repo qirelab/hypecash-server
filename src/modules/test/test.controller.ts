@@ -4,10 +4,12 @@ import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service
 import { ReferralService } from '../referral/referral.service';
 import { ReviewService } from '../review/review.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import { CashoutService } from '../cashout/cashout.service';
 
 @Controller('test')
 export class TestController {
-  private uid = '0JG6JXPb2KUS7e8e68GkPpBTeuz1';
+  private uid = 'Tx8zklDNESSRSlH1aF8s5I4ykKm1';
+  private cashoutTestUid = 'RbLA5Bzs76aGK9XwyhF2j3qm7Y83';
 
   //requests_logs
   private ip = '192.168.0.1';
@@ -19,6 +21,7 @@ export class TestController {
     private readonly referralService: ReferralService,
     private readonly reviewService: ReviewService,
     private readonly balanceTransactionService: BalanceTransactionService,
+    private readonly cashoutService: CashoutService,
   ) { }
 
   private referrerUid = 'user_referrer_001';
@@ -151,5 +154,47 @@ export class TestController {
   @Post('balance/create-transaction')
   async createTransaction() {
     return this.balanceTransactionService.createTransaction(this.testCreateTransactionData);
+  }
+
+  // === CashoutService тесты ===
+
+  @Post('create-test-cashouts')
+  async testCreateCashouts() {
+    const cashouts = [];
+
+    // Создаем первый cashout
+    const cashout1 = await this.cashoutService.create(this.cashoutTestUid, {
+      amount: 50,
+      method: 'paypal',
+      email: 'test1@example.com',
+      status: 'completed',
+      transactionId: 'TXN_' + Date.now() + '_1',
+      completedAt: new Date(),
+    });
+    cashouts.push(cashout1);
+
+    // Создаем второй cashout
+    const cashout2 = await this.cashoutService.create(this.cashoutTestUid, {
+      amount: 75,
+      method: 'paypal',
+      email: 'test2@example.com',
+      status: 'pending',
+      transactionId: 'TXN_' + Date.now() + '_2',
+      completedAt: new Date(),
+    });
+    cashouts.push(cashout2);
+
+    return {
+      message: 'Test cashouts created successfully',
+      userUid: this.cashoutTestUid,
+      count: cashouts.length,
+      cashouts: cashouts.map(c => ({
+        id: c.id,
+        amount: c.amount,
+        method: c.method,
+        status: c.status,
+        transactionId: c.transactionId,
+      })),
+    };
   }
 }
