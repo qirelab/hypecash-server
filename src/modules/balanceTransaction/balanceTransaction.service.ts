@@ -119,4 +119,34 @@ export class BalanceTransactionService {
 
     return Number(result?.total) || 0;
   }
+
+  async getEarningsYesterday(): Promise<number> {
+    const now = new Date();
+    const yesterdayStart = new Date(now);
+    yesterdayStart.setDate(now.getDate() - 1);
+    yesterdayStart.setHours(0, 0, 0, 0);
+
+    const yesterdayEnd = new Date(yesterdayStart);
+    yesterdayEnd.setHours(23, 59, 59, 999);
+
+    const result = await this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select('SUM(tx.amount)', 'total')
+      .where('tx.type = :type', { type: 'credit' })
+      .andWhere('tx.createdAt >= :start', { start: yesterdayStart })
+      .andWhere('tx.createdAt <= :end', { end: yesterdayEnd })
+      .getRawOne();
+    console.log(result);
+    return Number(result?.total) || 0;
+  }
+
+  async getTotalEarnings(): Promise<number> {
+    const result = await this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select('SUM(tx.amount)', 'total')
+      .where('tx.type = :type', { type: 'credit' })
+      .getRawOne();
+
+    return Number(result?.total) || 0;
+  }
 }

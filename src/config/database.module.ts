@@ -8,7 +8,6 @@ import { Referral } from '@/modules/referral/entities/referral.entity';
 import { ReferralEarning } from '@/modules/referralEarning/entities/referralEarning.entity';
 import { BalanceTransaction } from '@/modules/balanceTransaction/entities/balanceTransaction.entity';
 import { Offer } from '@/modules/offer/entities/offer.entity';
-import { Earning } from '@/modules/earning/entities/earnings.entity';
 import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 import { RequestsLogs } from '@/modules/requestsLogs/entities/requestsLogs.entity';
 import { Review } from '@/modules/review/entities/review.entity';
@@ -48,7 +47,6 @@ import { Review } from '@/modules/review/entities/review.entity';
           UserOffer,
           ReferralEarning,
           Offer,
-          Earning,
           Cashout,
         ],
       }),
@@ -56,4 +54,4 @@ import { Review } from '@/modules/review/entities/review.entity';
     }),
   ],
 })
-export class DatabaseModule {}
+export class DatabaseModule { }

@@ -4,19 +4,19 @@ import { CashoutModule } from '@/modules/cashout/cashout.module';
 import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 import { UserModule } from '@/modules/user/user.module';
 import { NotificationModule } from '@/notification/notification.module';
-import { Earning } from './entities/earnings.entity';
-import { EarningService } from './earning.service';
+import { BalanceTransactionModule } from '@/modules/balanceTransaction/balanceTransaction.module';
 import { EarningController } from './earning.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Earning, Cashout], 'mongo'),
+    TypeOrmModule.forFeature([Cashout], 'mongo'),
     forwardRef(() => UserModule),
     forwardRef(() => CashoutModule),
     NotificationModule,
+    BalanceTransactionModule,
   ],
-  providers: [EarningService],
+  providers: [],
   controllers: [EarningController],
-  exports: [EarningService],
+  exports: [],
 })
 export class EarningModule { }
