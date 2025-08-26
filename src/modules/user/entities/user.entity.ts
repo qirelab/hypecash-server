@@ -17,7 +17,7 @@ export class User {
   name: string;
 
   @ApiProperty()
-  @Column()
+  @Column({ nullable: true })
   avatarUrl: string;
 
   @ApiProperty()
