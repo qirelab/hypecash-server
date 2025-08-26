@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MongoRepository, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { admin } from '../auth/firebase-admin.module';
 import { User } from './entities/user.entity';
@@ -9,10 +9,8 @@ import { UpdateUserDto } from './dto/user.dto';
 @Injectable()
 export class UserService {
   constructor(
-    @InjectRepository(User)
+    @InjectRepository(User, 'postgres')
     private readonly userRepository: Repository<User>,
-    @InjectRepository(User)
-    private readonly userRepositoryMongo: MongoRepository<User>,
     private readonly notificationGateway: NotificationsGateway,
   ) { }
 
@@ -28,36 +26,35 @@ export class UserService {
     });
   }
 
-  async increaseBalance(uid: string, amount: number): Promise<number | null> {
-    const result = await this.userRepositoryMongo.findOneAndUpdate(
-      { uid },
-      { $inc: { balance: amount } },
-      { returnDocument: 'after' },
-    );
-
-    if (result) {
-      this.notificationGateway.sendUpdateBalance(uid, result.value.balance);
-      return result.value.balance;
+  async increaseBalance(uid: string, amount: number): Promise<number> {
+    const user = await this.userRepository.findOneBy({ uid });
+    if (!user) {
+      throw new NotFoundException(`User with uid ${uid} not found`);
     }
-    return null;
+
+    await this.userRepository.increment({ uid }, 'balance', amount);
+    const updatedUser = await this.userRepository.findOneBy({ uid });
+
+    this.notificationGateway.sendUpdateBalance(uid, updatedUser.balance);
+    return updatedUser.balance;
   }
 
-  async decreaseBalance(uid: string, amount: number): Promise<number | null> {
-    const { balance } = await this.userRepositoryMongo.findOne({ where: { uid } });
-    if (balance < amount) {
+  async decreaseBalance(uid: string, amount: number): Promise<number> {
+    const user = await this.userRepository.findOneBy({ uid });
+    if (!user) {
+      throw new NotFoundException(`User with uid ${uid} not found`);
+    }
+
+    if (user.balance < amount) {
       throw new BadRequestException('Insufficient funds');
     }
-    const result = await this.userRepositoryMongo.findOneAndUpdate(
-      { uid },
-      { $inc: { balance: -amount } },
-      { returnDocument: 'after' },
-    );
 
-    if (result) {
-      this.notificationGateway.sendUpdateBalance(uid, result.value.balance);
-      return result.value.balance;
-    }
-    return null;
+    await this.userRepository.increment({ uid }, 'balance', -amount);
+
+    const updatedUser = await this.userRepository.findOneBy({ uid });
+
+    this.notificationGateway.sendUpdateBalance(uid, updatedUser.balance);
+    return updatedUser.balance;
   }
 
   async findOneByEmail(email: string): Promise<User | null> {

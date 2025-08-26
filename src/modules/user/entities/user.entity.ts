@@ -1,15 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ObjectId } from 'mongodb';
-import { Entity, Column, ObjectIdColumn } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, OneToMany } from 'typeorm';
+import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 
 @Entity('users')
 export class User {
-  @ApiProperty({ type: String })
-  @ObjectIdColumn()
-  id: ObjectId;
+  @ApiProperty()
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
   @ApiProperty()
-  @Column()
+  @Column({ unique: true })
   uid: string;
 
   @ApiProperty()
@@ -17,7 +17,7 @@ export class User {
   name: string;
 
   @ApiProperty()
-  @Column()
+  @Column({ nullable: true })
   avatarUrl: string;
 
   @ApiProperty()
@@ -25,11 +25,11 @@ export class User {
   email: string;
 
   @ApiProperty()
-  @Column({ default: new Date() })
+  @Column({ default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;
 
   @ApiProperty()
-  @Column({ nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   prevLoginAt: Date;
 
   @ApiProperty()
@@ -52,6 +52,11 @@ export class User {
   @Column({ default: 0 })
   balance: number;
 
+  @ApiProperty()
   @Column({ default: 1 })
   tier: number;
+
+  @ApiProperty({ type: () => [Cashout] })
+  @OneToMany(() => Cashout, cashout => cashout.user)
+  cashouts: Cashout[];
 }

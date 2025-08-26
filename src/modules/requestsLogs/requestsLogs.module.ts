@@ -5,7 +5,7 @@ import { RequestsLogs } from './entities/requestsLogs.entity';
 import { RequestsLogsService } from './requestsLogs.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([RequestsLogs]), ScheduleModule.forRoot()],
+  imports: [TypeOrmModule.forFeature([RequestsLogs], 'postgres'), ScheduleModule.forRoot()],
   providers: [RequestsLogsService],
   exports: [RequestsLogsService],
 })

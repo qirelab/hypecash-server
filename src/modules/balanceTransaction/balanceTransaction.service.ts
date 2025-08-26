@@ -1,15 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MongoRepository, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { BalanceTransaction } from './entities/balanceTransaction.entity';
 
 @Injectable()
 export class BalanceTransactionService {
   constructor(
-    @InjectRepository(BalanceTransaction)
+    @InjectRepository(BalanceTransaction, 'postgres')
     private readonly balanceTransactionRepository: Repository<BalanceTransaction>,
-    @InjectRepository(BalanceTransaction)
-    private readonly balanceTransactionRepositoryMongo: MongoRepository<BalanceTransaction>,
   ) { }
 
   async findTransactionByUserUid(userUid: string): Promise<BalanceTransaction | null> {
@@ -32,33 +30,41 @@ export class BalanceTransactionService {
   }
 
   async getTotalEarnedByUserUid(userUid: string): Promise<number> {
-    const transactions = await this.balanceTransactionRepository.find({
-      where: {
-        userUid,
-        type: 'credit',
-      },
-      select: ['amount'],
-    });
+    const result = await this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select(`
+      SUM(
+        CASE 
+          WHEN tx.type = 'credit' THEN tx.amount
+          WHEN tx.type = 'debit' THEN -tx.amount
+          ELSE 0
+        END
+      )`, 'total')
+      .where('tx.userUid = :userUid', { userUid })
+      .getRawOne();
 
-    const total = transactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
-    return total;
+    return Number(result?.total) || 0;
   }
 
   async getTotalEarnedByUserUidThirtyDaysAgo(userUid: string): Promise<number> {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    const transactions = await this.balanceTransactionRepositoryMongo.find({
-      where: {
-        userUid,
-        type: 'credit',
-        createdAt: { $gte: thirtyDaysAgo },
-      },
-      select: ['amount'],
-    });
+    const result = await this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select(`
+      SUM(
+        CASE 
+          WHEN tx.type = 'credit' THEN tx.amount
+          WHEN tx.type = 'debit' THEN -tx.amount
+          ELSE 0
+        END
+      )`, 'total')
+      .where('tx.userUid = :userUid', { userUid })
+      .andWhere('tx.createdAt >= :thirtyDaysAgo', { thirtyDaysAgo })
+      .getRawOne();
 
-    const total = transactions.reduce((sum, tx) => sum + (tx.amount || 0), 0);
-    return total;
+    return Number(result?.total) || 0;
   }
 
   async findLastAffiliateClaimDate(userUid: string): Promise<Date | null> {
@@ -75,80 +81,72 @@ export class BalanceTransactionService {
     return lastClaim?.createdAt || null;
   }
 
-  async getTotalAffiliateClaimsByUserWithLimit(): Promise<{ userUid: string; totalAmount: number, position: number }[]> {
-    const pipeline = [
-      {
-        $match: {
-          type: 'credit',
-          reason: 'affiliates_claim',
-        },
-      },
-      {
-        $group: {
-          _id: '$userUid',
-          totalAmount: { $sum: '$amount' },
-        },
-      },
-      {
-        $setWindowFields: {
-          sortBy: { totalAmount: -1 },
-          output: {
-            position: {
-              $denseRank: {},
-            },
-          },
-        },
-      },
-      {
-        $match: {
-          position: { $lte: 20 },
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          userUid: '$_id',
-          totalAmount: 1,
-          position: 1,
-        },
-      },
-    ];
+  async getTotalAffiliateClaimsByUserWithLimit(): Promise<
+    { userUid: string; totalAmount: number; position: number }[]
+    > {
+    const raw = await this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select('tx.userUid', 'userUid')
+      .addSelect('SUM(tx.amount)', 'totalAmount')
+      .addSelect('DENSE_RANK() OVER (ORDER BY SUM(tx.amount) DESC)', 'position')
+      .where('tx.type = :type', { type: 'credit' })
+      .andWhere('tx.reason = :reason', { reason: 'affiliates_claim' })
+      .groupBy('tx.userUid')
+      .orderBy('position', 'ASC')
+      .limit(20)
+      .getRawMany();
 
-    return this.balanceTransactionRepositoryMongo
-      .aggregate(pipeline)
-      .toArray() as unknown as { userUid: string; totalAmount: number, position: number }[];
+    return raw.map(r => ({
+      userUid: r.userUid,
+      totalAmount: Number(r.totalAmount),
+      position: Number(r.position),
+    }));
   }
 
   async calculateReferralClaims(userUid: string): Promise<number> {
-    const result = await this.balanceTransactionRepositoryMongo.aggregate([
-      {
-        $match: {
-          userUid,
-          type: 'credit',
-          reason: 'affiliates_claim',
-        },
-      },
-      {
-        $project: {
-          amount: 1,
-          type: 1,
-          signedAmount: {
-            $cond: [
-              { $eq: ['$type', 'credit'] },
-              '$amount',
-              { $multiply: ['$amount', -1] },
-            ],
-          },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          total: { $sum: '$signedAmount' },
-        },
-      },
-    ]).toArray() as unknown as { total: number }[];
+    const result = await this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select(
+        `SUM(CASE
+        WHEN tx.type = 'credit' THEN tx.amount
+        ELSE -tx.amount
+      END)`,
+        'total',
+      )
+      .where('tx.userUid = :userUid', { userUid })
+      .andWhere('tx.reason = :reason', { reason: 'affiliates_claim' })
+      .getRawOne();
 
-    return result[0]?.total || 0;
+    return Number(result?.total) || 0;
+  }
+
+  async getEarningsYesterday(): Promise<number> {
+    const now = new Date();
+    const yesterdayStart = new Date(now);
+    yesterdayStart.setDate(now.getDate() - 1);
+    yesterdayStart.setHours(0, 0, 0, 0);
+
+    const yesterdayEnd = new Date(yesterdayStart);
+    yesterdayEnd.setHours(23, 59, 59, 999);
+
+    const result = await this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select('SUM(tx.amount)', 'total')
+      .where('tx.type = :type', { type: 'credit' })
+      .andWhere('tx.createdAt >= :start', { start: yesterdayStart })
+      .andWhere('tx.createdAt <= :end', { end: yesterdayEnd })
+      .getRawOne();
+    console.log(result);
+    return Number(result?.total) || 0;
+  }
+
+  async getTotalEarnings(): Promise<number> {
+    const result = await this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select('SUM(tx.amount)', 'total')
+      .where('tx.type = :type', { type: 'credit' })
+      .getRawOne();
+
+    return Number(result?.total) || 0;
   }
 }

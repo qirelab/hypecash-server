@@ -16,8 +16,8 @@ import { UserController } from './user.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, RequestsLogs]),
-    OfferModule, forwardRef(() => CashoutModule), UserOfferModule,
+    TypeOrmModule.forFeature([User, RequestsLogs], 'postgres'),
+    OfferModule, UserOfferModule,
     forwardRef(() => OfferModule),
     forwardRef(() => CashoutModule), UserOfferModule, NotificationModule, BalanceTransactionModule, ReferralModule,
   ],

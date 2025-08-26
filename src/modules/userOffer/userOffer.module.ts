@@ -4,7 +4,7 @@ import { UserOfferService } from './userOffer.service';
 import { UserOffer } from './entities/userOffer.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserOffer])],
+  imports: [TypeOrmModule.forFeature([UserOffer], 'mongo')],
   controllers: [],
   providers: [UserOfferService],
   exports: [UserOfferService],

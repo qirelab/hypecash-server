@@ -2,8 +2,7 @@ import { randomUUID } from 'crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import * as paypal from 'paypal-rest-sdk';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, MongoRepository } from 'typeorm';
-import { ObjectId } from 'mongodb';
+import { Between, Repository } from 'typeorm';
 import axios from 'axios';
 import { Request } from 'express';
 import { UserService } from '@/modules/user/user.service';
@@ -13,18 +12,12 @@ import { Cashout } from './entities/cashout.entity';
 import { CashoutWithUser } from './types/cashout.type';
 import { PayPalCreatePayoutResponse } from './dtos/cashout.dto';
 
-interface AggregationResult {
-  _id: null;
-  avgTime?: number;
-  count?: number;
-}
-
 @Injectable()
 export class CashoutService {
   private client: paypal.core.PayPalHttpClient;
   constructor(
-    @InjectRepository(Cashout)
-    private readonly cashoutRepository: MongoRepository<Cashout>,
+    @InjectRepository(Cashout, 'postgres')
+    private readonly cashoutRepository: Repository<Cashout>,
     private readonly userService: UserService,
     private readonly notificationsGateway: NotificationsGateway,
     private readonly balanceTransactionService: BalanceTransactionService,
@@ -37,36 +30,48 @@ export class CashoutService {
   }
 
   async findAll(limit: number, offset: number): Promise<CashoutWithUser[]> {
-    const cashouts = await this.cashoutRepository.find({
-      skip: offset,
-      take: limit,
-      order: { completedAt: 'DESC' },
-    });
+    const cashouts = await this.cashoutRepository
+      .createQueryBuilder('cashout')
+      .leftJoin('cashout.user', 'user')
+      .select([
+        'cashout.id',
+        'cashout.amount',
+        'cashout.method',
+        'cashout.completedAt',
+        'user.name',
+        'user.avatarUrl',
+      ])
+      .orderBy('cashout.completedAt', 'DESC')
+      .skip(offset)
+      .take(limit)
+      .getRawMany();
 
     return cashouts.map(cashout => ({
-      id: cashout._id.toString(),
-      amount: cashout.amount,
-      method: cashout.method,
-      completedAt: new Date(cashout.completedAt),
-      name: cashout.user!.name,
-      avatarUrl: cashout.user!.avatarUrl || '',
+      id: cashout.cashout_id,
+      amount: parseFloat(cashout.cashout_amount),
+      method: cashout.cashout_method,
+      completedAt: new Date(cashout.cashout_completedAt),
+      name: cashout.user_name,
+      avatarUrl: cashout.user_avatarUrl || '',
     }));
   }
 
   async findAllByUserUID(uid: string): Promise<Cashout[]> {
     return await this.cashoutRepository.find({
       where: {
-        'user.uid': uid,
+        user: { uid },
       },
       order: {
         completedAt: 'DESC',
       },
+      relations: ['user'],
     });
   }
 
   async findAllWithFilters(filters: Partial<Cashout>): Promise<Cashout> {
     return await this.cashoutRepository.findOne({
       where: filters,
+      relations: ['user'],
     });
   }
 
@@ -82,64 +87,48 @@ export class CashoutService {
     const cashouts = await this.cashoutRepository.find({
       where: { completedAt: Between(yesterdayStart, yesterdayEnd) },
     });
-
-    const totalAmount = cashouts.reduce((sum, cashout) => sum + cashout.amount, 0);
+    const totalAmount = cashouts.reduce((sum, cashout) => sum + Number(cashout.amount), 0);
     return totalAmount;
   }
 
   async getAverageTimeToFirstCashout(): Promise<number> {
-    const pipeline = [
-      {
-        $match: {
-          completedAt: { $exists: true, $ne: null },
-          'user.createdAt': { $exists: true, $ne: null },
-        },
-      },
-      {
-        $sort: { userId: 1, completedAt: 1 },
-      },
-      {
-        $group: {
-          _id: '$userId',
-          firstCashoutDate: { $first: '$completedAt' },
-          registrationDate: { $first: '$user.createdAt' },
-          timeDiff: {
-            $first: {
-              $subtract: ['$completedAt', '$user.createdAt'],
-            },
-          },
-        },
-      },
-      {
-        $match: {
-          timeDiff: { $gt: 0 },
-        },
-      },
-      {
-        $limit: 10,
-      },
-      {
-        $group: {
-          _id: null,
-          avgTime: { $avg: '$timeDiff' },
-          count: { $sum: 1 },
-        },
-      },
-      {
-        $limit: 1,
-      },
-    ];
-
-    const [result] = await this.cashoutRepository.aggregate(pipeline).toArray() as unknown as AggregationResult[];
-    return result?.avgTime || 0;
+    const result = await this.cashoutRepository.query(`
+      WITH first_cashouts AS (
+        SELECT 
+          c."userId",
+          MIN(c."completedAt") as first_cashout_date,
+          u."createdAt" as registration_date
+        FROM cashouts c
+        INNER JOIN users u ON c."userId" = u.uid
+        WHERE c."completedAt" IS NOT NULL 
+          AND u."createdAt" IS NOT NULL
+        GROUP BY c."userId", u."createdAt"
+      ),
+      time_diffs AS (
+        SELECT 
+          EXTRACT(EPOCH FROM (first_cashout_date - registration_date)) as time_diff_seconds
+        FROM first_cashouts
+        WHERE first_cashout_date > registration_date
+        LIMIT 10
+      )
+      SELECT AVG(time_diff_seconds) as avg_time
+      FROM time_diffs
+    `);
+    const avgTimeInSeconds = result[0]?.avg_time || 0;
+    return avgTimeInSeconds * 1000;
   }
 
   async create(uid: string, cashoutData: Partial<Cashout>): Promise<Cashout> {
     const user = await this.userService.findOne(uid);
-    const newCashout = this.cashoutRepository.create({ ...cashoutData, user: user });
+    const newCashout = this.cashoutRepository.create({
+      ...cashoutData,
+      userId: user.uid,
+      user: user,
+    });
     await this.cashoutRepository.save(newCashout);
+
     this.notificationsGateway.sendCashoutNotification({
-      id: newCashout._id.toString(),
+      id: newCashout.id,
       amount: newCashout.amount,
       method: newCashout.method,
       completedAt: newCashout.completedAt,
@@ -149,13 +138,19 @@ export class CashoutService {
     return newCashout;
   }
 
-  async update(id: ObjectId, updateData: Partial<Cashout>): Promise<Cashout> {
-    const cashout = await this.cashoutRepository.findOne({ where: { _id: id } });
+  async update(id: string, updateData: Partial<Cashout>): Promise<Cashout> {
+    const cashout = await this.cashoutRepository.findOne({
+      where: { id },
+      relations: ['user'],
+    });
     if (!cashout) {
       throw new NotFoundException(`Cashout with id ${id} not found`);
     }
     await this.cashoutRepository.update(id, updateData);
-    return this.cashoutRepository.findOne({ where: { _id: id } });
+    return this.cashoutRepository.findOne({
+      where: { id },
+      relations: ['user'],
+    });
   }
 
   async sendPayoutByPayPal(email: string, amount: number, uid: string): Promise<PayPalCreatePayoutResponse> {

@@ -7,9 +7,9 @@ import { ReferralEarning } from './entities/referralEarning.entity';
 @Injectable()
 export class ReferralEarningService {
   constructor(
-    @InjectRepository(ReferralEarning)
+    @InjectRepository(ReferralEarning, 'mongo')
     private readonly referralEarningRepository: Repository<ReferralEarning>,
-    @InjectRepository(ReferralEarning)
+    @InjectRepository(ReferralEarning, 'mongo')
     private readonly referralEarningRepositoryMongo: MongoRepository<ReferralEarning>,
     private readonly referralService: ReferralService,
   ) { }

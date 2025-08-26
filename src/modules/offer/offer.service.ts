@@ -31,9 +31,9 @@ interface SortOption {
 @Injectable()
 export class OfferService {
   constructor(
-    @InjectRepository(Offer)
+    @InjectRepository(Offer, 'mongo')
     private readonly offerRepositoryMongo: MongoRepository<Offer>,
-    @InjectRepository(Offer)
+    @InjectRepository(Offer, 'mongo')
     private readonly offerRepository: Repository<Offer>,
     private readonly userOfferService: UserOfferService,
     private readonly balanceTransactionService: BalanceTransactionService,

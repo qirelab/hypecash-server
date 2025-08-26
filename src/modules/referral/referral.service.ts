@@ -6,7 +6,7 @@ import { Referral } from './entities/referral.entity';
 @Injectable()
 export class ReferralService {
   constructor(
-    @InjectRepository(Referral)
+    @InjectRepository(Referral, 'postgres')
     private readonly referralRepository: Repository<Referral>,
   ) { }
 

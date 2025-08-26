@@ -6,7 +6,7 @@ import { Review } from './entities/review.entity';
 @Injectable()
 export class ReviewService {
   constructor(
-    @InjectRepository(Review)
+    @InjectRepository(Review, 'postgres')
     private readonly reviewRepository: Repository<Review>,
   ) { }
 
