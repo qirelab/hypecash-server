@@ -21,7 +21,7 @@ import { OfferService } from './offer.service';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferWithTasks } from './types/offer.type';
 import { CallBackQueryOffer } from './dtos/CallBackQueryOffer.dto';
-import { CallBackGuard } from './guards/firebase-auth.guard';
+//import { CallBackGuard } from './guards/firebase-auth.guard';
 
 @Controller('offers')
 export class OfferController {
@@ -46,7 +46,7 @@ export class OfferController {
   }
 
   @Get('/callback')
-  @UseGuards(CallBackGuard)
+  //@UseGuards(CallBackGuard)
   @UsePipes(new ValidationPipe({ transform: true }))
   @ApiOperation({ summary: 'Handle offer callback (used by external systems)' })
   @ApiQuery({ name: 'uid', required: true })
