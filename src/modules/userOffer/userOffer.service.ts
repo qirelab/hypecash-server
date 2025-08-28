@@ -42,11 +42,18 @@ export class UserOfferService {
     return userOffer;
   }
 
-  async findOne(userUid: string, offerId: string): Promise<UserOffer | undefined> {
+  async findOne(userUid: string, offerId: string): Promise<UserOffer | null> {
     return await this.userOfferRepository.findOne({
       where: {
         userUid,
         offerId,
+      },
+      order: {
+        userTasks: {
+          task: {
+            position: 'ASC',
+          },
+        },
       },
     });
   }

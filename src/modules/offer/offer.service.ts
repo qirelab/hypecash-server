@@ -90,7 +90,7 @@ export class OfferService {
         relatedEntityId,
         reasonCustom,
       },
-      manager,
+        manager,
       );
     };
 
@@ -102,7 +102,10 @@ export class OfferService {
   }
 
   async findOfferById(id: string): Promise<Offer | null> {
-    return await this.offerRepository.findOneBy({ id });
+    return await this.offerRepository.findOne({
+      where: { id },
+      order: { tasks: { position: 'ASC' } },
+    });
   }
 
   async findOfferByGameIdAndPartner(gameId: string, partner: string): Promise<Offer | null> {
