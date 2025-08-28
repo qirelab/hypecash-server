@@ -5,6 +5,7 @@ import { QueryDto } from '../review/dtos/Query.dto';
 import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
 import { UserService } from '../user/user.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
 import { CashoutService } from './cashout.service';
 import { CashoutWithUser } from './types/cashout.type';
 import { PayPalPayoutsItemResource, PayPalWebhookBase } from './dtos/cashout.dto';
@@ -95,8 +96,9 @@ export class CashoutController {
         await this.balanceTransactionService.createTransaction({
           userUid: uid,
           amount,
-          type: 'credit',
-          reason: `cashout ${transaction_status.toLowerCase()}`,
+          type: BalanceChangeTypeEnum.Credit,
+          reason: BalanceChangeReasonEnum.Other,
+          reasonCustom: `cashout ${transaction_status.toLowerCase()}`,
         });
         await this.cashoutService.update(id, {
           status: transaction_status.toLowerCase(),

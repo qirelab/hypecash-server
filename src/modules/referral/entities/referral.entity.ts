@@ -1,6 +1,7 @@
-import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 @Entity('referrals')
+@Unique(['referrerUserUid', 'referredUserUid'])
 export class Referral {
   @PrimaryGeneratedColumn('uuid')
   id: string;

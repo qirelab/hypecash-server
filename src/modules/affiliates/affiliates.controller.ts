@@ -96,7 +96,7 @@ export class AffiliatesController {
 
     if (!user.private) {
       const totalEarned = await this.balanceTransactionService.calculateReferralClaims(uid);
-      const countCompletedOffers = await this.userOfferService.getUserOfferCountByUserUid(uid);
+      const countCompletedOffers = await this.userOfferService.getCompletedUserOfferCountByUserUid(uid);
 
       leaderboardUser.statistic = {
         totalEarned: totalEarned < 0 ? 0 : totalEarned,

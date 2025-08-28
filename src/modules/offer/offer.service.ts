@@ -1,170 +1,155 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { ObjectId } from 'mongodb';
 import * as geoip from 'geoip-lite';
-import { MongoRepository, Repository } from 'typeorm';
-import { TaskWithUserStatus } from '@/modules/task/types/task.type';
+import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { UserService } from '../user/user.service';
 import { ReferralEarningService } from '../referralEarning/referralEarning.service';
+import { TaskService } from '../task/task.service';
+import { UserTaskStatusEnum } from '../userTask/type/userTask.type';
+import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
+import { OfferStatusEnum } from '../userOffer/types/userOffer.type';
 import { Offer } from './entities/offer.entity';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferMainInfo } from './types/offer.type';
-
-
-interface FilterOption {
-  type?: string;
-  search?: string;
-  country?: string;
-  platforms?: string[];
-  sort?: number;
-  includeExpired?: boolean;
-}
-
-interface SortOption {
-  price?: 1 | -1;
-  popularity?: 1 | -1;
-}
+import { BALANCE_RULES } from './constants/balance-rules.const';
 
 @Injectable()
 export class OfferService {
   constructor(
-    @InjectRepository(Offer, 'mongo')
-    private readonly offerRepositoryMongo: MongoRepository<Offer>,
-    @InjectRepository(Offer, 'mongo')
+    @InjectRepository(Offer, 'postgres')
     private readonly offerRepository: Repository<Offer>,
     private readonly userOfferService: UserOfferService,
     private readonly balanceTransactionService: BalanceTransactionService,
     private readonly userService: UserService,
     private readonly referralEarningService: ReferralEarningService,
+    private readonly taskService: TaskService,
+    @InjectDataSource('postgres')
+    private dataSource: DataSource,
   ) { }
   private isFetching = false;
 
-  async changeStatusToExpiredByGameId(gameIds: number[], partner: string) {
-    await this.offerRepositoryMongo.updateMany(
-      {
-        gameId: { $nin: gameIds },
-        partner: partner,
-        status: { $ne: 'expired' },
+  async changeStatusToExpiredByGameId(gameIds: string[], partner: string): Promise<void> {
+    const offersToExpire = await this.offerRepository.find({
+      select: ['id'],
+      where: {
+        partner,
+        status: Not(OfferStatusEnum.Expired),
+        gameId: Not(In(gameIds)),
       },
-      {
-        $set: { status: 'expired' },
-      },
+    });
+
+    const offerIds = offersToExpire.map((o) => o.id);
+    if (!offerIds.length) return;
+
+    await this.expireOffersByIds(offerIds);
+    await this.userOfferService.expireUserOffersByOfferIds(offerIds);
+  }
+
+  async expireOffersByIds(offerIds: string[]): Promise<void> {
+    if (!offerIds.length) return;
+
+    await this.offerRepository.update(
+      { id: In(offerIds) },
+      { status: OfferStatusEnum.Expired },
     );
   }
 
-  async handleBalanceChange(params: {
-    userUid: string;
-    amount: number;
-    type: 'credit' | 'debit';
-    reason: string;
-    relatedEntityId: string;
-  }): Promise<boolean> {
-    const { userUid, amount, type, reason, relatedEntityId } = params;
+  async handleBalanceChange(
+    params: {
+      userUid: string;
+      amount: number;
+      type: BalanceChangeTypeEnum;
+      reason: BalanceChangeReasonEnum;
+      relatedEntityId: string;
+      reasonCustom?: string;
+    },
+    manager?: EntityManager,
+  ) {
+    const { userUid, amount, type, reason, relatedEntityId, reasonCustom } = params;
 
-    const balanceChanged =
-      type === 'credit'
-        ? await this.userService.increaseBalance(userUid, amount)
-        : await this.userService.decreaseBalance(userUid, amount);
+    const execute = async (manager: EntityManager) => {
+      if (type === BalanceChangeTypeEnum.Credit) {
+        await this.userService.increaseBalance(userUid, amount, manager);
+      } else {
+        await this.userService.decreaseBalance(userUid, amount, manager);
+      }
 
-    if (balanceChanged) {
-      await this.balanceTransactionService.createTransaction({
-        userUid,
-        amount,
-        type,
-        reason,
-        relatedEntityId,
-      });
-      await this.referralEarningService.findReferrerAndCreateReferralEarning(
-        userUid,
-        amount,
-        type,
-        reason,
-        relatedEntityId,
+      await this.balanceTransactionService.createTransaction(
+        { userUid, amount, type, reason, relatedEntityId, reasonCustom },
+        manager,
       );
-      return true;
+
+      await this.referralEarningService.findReferrerAndCreateReferralEarning({
+        referredUserUid: userUid,
+        amount,
+        type,
+        reason,
+        relatedEntityId,
+        reasonCustom,
+      },
+      manager,
+      );
+    };
+
+    if (manager) {
+      return await execute(manager);
     }
 
-    return false;
+    return await this.dataSource.manager.transaction(execute);
   }
 
-  async findOfferById(id: ObjectId): Promise<Offer | null> {
-    return await this.offerRepository.findOneBy({ _id: id });
+  async findOfferById(id: string): Promise<Offer | null> {
+    return await this.offerRepository.findOneBy({ id });
+  }
+
+  async findOfferByGameIdAndPartner(gameId: string, partner: string): Promise<Offer | null> {
+    return await this.offerRepository.findOne({
+      where: {
+        partner,
+        gameId,
+      },
+    });
+  }
+
+  async upsertOffer(offerData: Partial<Offer>, manager?: EntityManager): Promise<Offer> {
+    const repo = manager ? manager.getRepository(Offer) : this.offerRepository;
+    await repo.upsert(
+      {
+        ...offerData,
+        popularity: offerData.popularity ?? 3,
+      },
+      ['gameId', 'partner'],
+    );
+    const offer = await repo.findOneBy({ gameId: offerData.gameId });
+    if (!offer) {
+      throw new Error('Offer not found after upsert');
+    }
+    return offer;
   }
 
   async createOrUpdate(offerData: Partial<Offer>): Promise<void> {
-    await this.offerRepositoryMongo.updateOne(
-      { gameId: offerData.gameId },
-      { $set: { ...offerData, popularity: offerData.popularity ?? 3 } },
-      { upsert: true },
-    );
-  }
+    try {
+      if (!offerData.gameId) {
+        throw new Error('gameId is required');
+      }
 
-  buildFilters(filters: FilterOption) {
-    const and = [];
+      await this.dataSource.manager.transaction(async (manager) => {
+        const offer = await this.upsertOffer(offerData, manager);
 
-    if (filters.type) {
-      and.push({ type: filters.type });
-    }
+        const tasksData = offerData.tasks.map((task) => ({
+          ...task,
+          offerId: offer.id,
+        }));
 
-    if (filters.includeExpired) {
-      and.push({ status: 'expired' });
-    } else {
-      and.push({ status: 'active' });
-    }
-
-    if (filters.search) {
-      and.push({
-        name: { $regex: new RegExp(filters.search, 'i') },
+        await this.taskService.upsertMany(tasksData, manager);
       });
-    }
-
-    if (filters.country) {
-      and.push({
-        $or: [
-          { countries: { $in: [filters.country] } },
-          { countries: { $exists: false } },
-          { countries: { $size: 0 } },
-        ],
-      });
-    }
-
-    if (filters.platforms?.length) {
-      const platformConditions = [];
-
-      if (filters.platforms.includes('android')) {
-        platformConditions.push({ isAndroid: true });
-      }
-      if (filters.platforms.includes('ios')) {
-        platformConditions.push({ isIos: true });
-      }
-      if (filters.platforms.includes('desktop')) {
-        platformConditions.push({ isDesktop: true });
-      }
-
-      if (platformConditions.length) {
-        and.push({ $or: platformConditions });
-      }
-    }
-
-    return and.length ? { $and: and } : {};
-  }
-
-  buildSortOption(sort?: string): SortOption {
-    switch (sort) {
-      case 'lowest':
-        return { price: 1 };
-      case 'highest':
-        return { price: -1 };
-      case 'popular':
-        return { popularity: -1 };
-      default:
-        return {};
+    } catch (error) {
+      console.error(`Error to upsert offer with gameId: ${offerData.gameId};`, error.message);
     }
   }
-
 
   async findAll(
     { offset, limit, type, platform, search, sort, includeExpired }: FindAllParams,
@@ -174,27 +159,59 @@ export class OfferService {
     offers: OfferMainInfo[];
   }> {
     const country = geoip.lookup(ip)?.country || 'BY';
+    const platforms = platform?.split(',') || [];
 
-    const filters: FilterOption = {
-      type,
-      search,
-      country,
-      includeExpired,
-      platforms: platform?.split(',') || [],
-    };
+    const query = this.offerRepository.createQueryBuilder('offer');
+    if (!includeExpired) {
+      query.where('offer.status = :status', { status: OfferStatusEnum.Active });
+    }
 
-    const mongoFilter = this.buildFilters(filters);
-    const sortOption = this.buildSortOption(sort);
+    if (type) {
+      query.andWhere('offer.type = :type', { type: type });
+    }
 
-    const [offers, total] = await this.offerRepositoryMongo.findAndCount({
-      where: mongoFilter,
-      skip: offset,
-      take: limit,
-      order: sortOption,
-    });
+    if (search) {
+      query.andWhere('LOWER(offer.name) LIKE :search', { search: `%${search.toLowerCase()}%` });
+    }
+
+    if (country) {
+      query.andWhere(`(
+    offer.countries IS NULL OR
+    offer.countries = '{}' OR
+    :country = ANY (offer.countries)
+    )`, { country: country });
+    }
+
+    if (platforms?.length) {
+      const platformConditions = [];
+
+      if (platforms.includes('android')) {
+        platformConditions.push('offer.isAndroid = true');
+      }
+      if (platforms.includes('ios')) {
+        platformConditions.push('offer.isIos = true');
+      }
+      if (platforms.includes('desktop')) {
+        platformConditions.push('offer.isDesktop = true');
+      }
+
+      if (platformConditions.length) {
+        query.andWhere(`(${platformConditions.join(' OR ')})`);
+      }
+    }
+
+    if (sort === 'lowest' || sort === 'highest') {
+      query.orderBy('offer.price', sort === 'lowest' ? 'ASC' : 'DESC');
+    } else if (sort === 'popular') {
+      query.orderBy('offer.popularity', 'DESC');
+    }
+
+    query.skip(offset).take(limit);
+
+    const [offers, total] = await query.getManyAndCount();
 
     const modifiedOffers: OfferMainInfo[] = offers.map(offer => ({
-      id: offer._id.toString(),
+      id: offer.id,
       name: offer.name,
       type: offer.type,
       price: offer.price,
@@ -214,14 +231,28 @@ export class OfferService {
     };
   }
 
-  calculateStatus(tasks: TaskWithUserStatus[]): string {
-    if (tasks.every(task => task.status === 'completed')) {
-      return 'completed';
+  async updateBalanceOnTaskStatusChange(
+    uid: string,
+    userTaskId: string,
+    newTaskStatus: UserTaskStatusEnum,
+    currentTaskStatus: UserTaskStatusEnum,
+    currentTaskPrice: number,
+    reward: number,
+    manager?: EntityManager,
+  ): Promise<boolean> {
+    for (const rule of BALANCE_RULES) {
+      if (rule.condition(newTaskStatus, currentTaskStatus, reward, currentTaskPrice)) {
+        await this.handleBalanceChange({
+          userUid: uid,
+          amount: rule.amount(reward, currentTaskPrice),
+          type: rule.type,
+          reason: rule.reason,
+          relatedEntityId: userTaskId,
+        }, manager);
+        return true;
+      }
     }
-    if (tasks.some(task => task.status === 'in-progress')) {
-      return 'in-progress';
-    }
-    return 'not-started';
+    return false;
   }
 
   @Cron(CronExpression.EVERY_2_HOURS)
@@ -247,7 +278,7 @@ export class OfferService {
         id, anchor, events, icon, requirements, description, geo_targeting,
         device_targeting: { operating_systems, platforms }, is_game, click_url,
       }) => ({
-        gameId: parseInt(id) || 0,
+        gameId: String(id),
         name: anchor,
         price: events.reduce((total, { points = 0 }) => total + Number(points), 0),
         image: icon,
@@ -261,18 +292,17 @@ export class OfferService {
         partner: 'Bitlabs',
         countries: geo_targeting.countries.map(country => country.country_code),
         status: 'active',
-        tasks: events.map(({ id: taskId, name, points = 0 }) => ({
-          id: taskId,
-          offerId: id,
+        tasks: events.map(({ id: taskId, name, points = 0 }, index) => ({
+          taskId: taskId,
           price: Number(points),
           description: name || '',
+          position: index,
         })),
       }),
       );
 
       const receivedGameIds = transformedOffers.map(offer => offer.gameId);
       await this.changeStatusToExpiredByGameId(receivedGameIds, 'Bitlabs');
-      await this.userOfferService.changeStatusToExpiredByGameId(receivedGameIds, 'Bitlabs');
       for (const offerData of transformedOffers) {
         await this.createOrUpdate(offerData);
       }
@@ -284,24 +314,33 @@ export class OfferService {
     }
   }
 
-  @Cron(CronExpression.EVERY_30_SECONDS)
+  @Cron(CronExpression.EVERY_5_HOURS)
   async calculatePopularity(): Promise<void> {
     const aggregation = await this.userOfferService.getOfferUserCounts();
-    const maxCount = aggregation.length > 0 ? aggregation[0].count : 0;
-    const bulkOps = aggregation.map(item => {
+    if (aggregation.length === 0) {
+      return;
+    }
+    const maxCount = aggregation[0].count;
+    const cases: string[] = [];
+    const ids: string[] = [];
+
+    aggregation.forEach(item => {
       const percentage = (item.count / maxCount) * 100;
       let popularity = 3;
       if (percentage >= 70) popularity = 5;
       else if (percentage >= 50) popularity = 4;
-      return {
-        updateOne: {
-          filter: { _id: item._id },
-          update: { $set: { popularity } },
-        },
-      };
+
+      cases.push(`WHEN id = '${item.offerId}' THEN ${popularity}`);
+      ids.push(item.offerId);
     });
-    if (bulkOps.length > 0) {
-      await this.offerRepositoryMongo.bulkWrite(bulkOps);
-    }
+
+    await this.offerRepository
+      .createQueryBuilder()
+      .update()
+      .set({
+        popularity: () => `CASE ${cases.join(' ')} ELSE popularity END`,
+      })
+      .whereInIds(ids)
+      .execute();
   }
 }

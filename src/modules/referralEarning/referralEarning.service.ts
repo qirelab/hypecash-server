@@ -1,175 +1,133 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MongoRepository, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { ReferralService } from '../referral/referral.service';
+import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
 import { ReferralEarning } from './entities/referralEarning.entity';
 
 @Injectable()
 export class ReferralEarningService {
   constructor(
-    @InjectRepository(ReferralEarning, 'mongo')
+    @InjectRepository(ReferralEarning, 'postgres')
     private readonly referralEarningRepository: Repository<ReferralEarning>,
-    @InjectRepository(ReferralEarning, 'mongo')
-    private readonly referralEarningRepositoryMongo: MongoRepository<ReferralEarning>,
     private readonly referralService: ReferralService,
   ) { }
 
-  async findReferrerAndCreateReferralEarning(
+  async findReferrerAndCreateReferralEarning(params: {
     referredUserUid: string,
     amount: number,
-    type: 'credit' | 'debit',
-    reason: string,
+    type: BalanceChangeTypeEnum,
+    reason: BalanceChangeReasonEnum,
     relatedEntityId?: string,
+    reasonCustom?: string,
+  },
+  manager?: EntityManager,
   ): Promise<ReferralEarning | undefined> {
+    const { referredUserUid, amount, type, reason, reasonCustom, relatedEntityId } = params;
     const referral = await this.referralService.findByReferredUserUid(referredUserUid);
+    const repo = manager ? manager.getRepository(ReferralEarning) : this.referralEarningRepository;
 
     if (!referral) return undefined;
 
-    const referralEarning = this.referralEarningRepository.create({
+    const referralEarning = repo.create({
       referrerUserUid: referral.referrerUserUid,
       referredUserUid: referredUserUid,
       relatedEntityId,
       type,
       reason,
+      reasonCustom,
       amount,
       createdAt: new Date(),
     });
-    return await this.referralEarningRepository.save(referralEarning);
+    return await repo.save(referralEarning);
   }
 
   async calculateReferralEarnings(referrerUserUid: string, fromDate?: Date): Promise<number> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const matchStage: Record<string, any> = {
-      referrerUserUid,
-      type: { $in: ['credit', 'debit'] },
-    };
+    const qb = this.referralEarningRepository
+      .createQueryBuilder('earning')
+      .select(`
+    SUM(
+      CASE 
+        WHEN earning.type = :credit THEN earning.amount
+        WHEN earning.type = :debit THEN -earning.amount
+        ELSE 0
+      END
+    )`,
+      'total',
+      )
+      .where('earning.referrerUserUid = :referrerUserUid', { referrerUserUid })
+      .andWhere('earning.type IN (:...types)', {
+        types: [BalanceChangeTypeEnum.Credit, BalanceChangeTypeEnum.Debit],
+      })
+      .setParameters({
+        credit: BalanceChangeTypeEnum.Credit,
+        debit: BalanceChangeTypeEnum.Debit,
+      });
 
     if (fromDate) {
-      matchStage.createdAt = { $gte: fromDate };
+      qb.andWhere('earning.createdAt >= :fromDate', { fromDate });
     }
 
-    const result = await this.referralEarningRepositoryMongo.aggregate([
-      {
-        $match: matchStage,
-      },
-      {
-        $project: {
-          amount: 1,
-          type: 1,
-          signedAmount: {
-            $cond: [
-              { $eq: ['$type', 'credit'] },
-              '$amount',
-              { $multiply: ['$amount', -1] },
-            ],
-          },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          total: { $sum: '$signedAmount' },
-        },
-      },
-    ]).toArray() as unknown as { total: number }[];
+    const result = await qb.getRawOne<{ total: string | null }>();
 
-    return result[0]?.total || 0;
+    return result?.total ? Number(result.total) : 0;
   }
 
   async getReferralEarningsByReferrer(referrerUid: string): Promise<
     { referredUserUid: string; totalEarnings: number }[]
   > {
-    const pipeline = [
-      {
-        $match: {
-          referrerUserUid: referrerUid,
-        },
-      },
-      {
-        $group: {
-          _id: '$referredUserUid',
-          totalCredit: {
-            $sum: {
-              $cond: [{ $eq: ['$type', 'credit'] }, '$amount', 0],
-            },
-          },
-          totalDebit: {
-            $sum: {
-              $cond: [{ $eq: ['$type', 'debit'] }, '$amount', 0],
-            },
-          },
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          referredUserUid: '$_id',
-          totalEarnings: { $subtract: ['$totalCredit', '$totalDebit'] },
-        },
-      },
-      {
-        $sort: { totalEarnings: -1 },
-      },
-    ];
+    const rawRows = await this.referralEarningRepository
+      .createQueryBuilder('earning')
+      .select('earning.referredUserUid', 'referredUserUid')
+      .addSelect(
+        `SUM(
+      CASE 
+        WHEN earning.type = :credit THEN earning.amount
+        WHEN earning.type = :debit THEN -earning.amount
+        ELSE 0
+      END
+    )`,
+        'totalEarnings',
+      )
+      .where('earning.referrerUserUid = :referrerUid', { referrerUid })
+      .setParameters({
+        credit: BalanceChangeTypeEnum.Credit,
+        debit: BalanceChangeTypeEnum.Debit,
+      })
+      .groupBy('earning.referredUserUid')
+      .orderBy('"totalEarnings"', 'DESC')
+      .getRawMany<{ referredUserUid: string; totalEarnings: string }>();
 
-    return this.referralEarningRepositoryMongo
-      .aggregate(pipeline)
-      .toArray() as unknown as { referredUserUid: string; totalEarnings: number }[];
+    return rawRows.map(row => ({
+      referredUserUid: row.referredUserUid,
+      totalEarnings: Number(row.totalEarnings),
+    }));
   }
 
-  async getChartEarnings(referrerUserUid: string, lastDays: number = 30): Promise<
-    { amount: number; createAt: Date }[]
-  > {
+  async getChartEarnings(
+    referrerUserUid: string,
+    lastDays: number = 30,
+  ): Promise<{ amount: number; createAt: Date }[]> {
     const fromDate = new Date();
     fromDate.setDate(fromDate.getDate() - lastDays);
 
-    const pipeline = [
-      {
-        $match: {
-          referrerUserUid,
-          createdAt: { $gte: fromDate },
-        },
-      },
-      {
-        $project: {
-          amount: 1,
-          type: 1,
-          signedAmount: {
-            $cond: [
-              { $eq: ['$type', 'credit'] },
-              '$amount',
-              { $multiply: ['$amount', -1] },
-            ],
-          },
-          dateOnly: {
-            $dateToString: {
-              format: '%Y-%m-%d',
-              date: '$createdAt',
-            },
-          },
-        },
-      },
-      {
-        $group: {
-          _id: '$dateOnly',
-          totalAmount: { $sum: '$signedAmount' },
-          date: { $first: '$dateOnly' },
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          amount: '$totalAmount',
-          createAt: { $dateFromString: { dateString: '$date' } },
-        },
-      },
-      {
-        $sort: { createAt: 1 },
-      },
-    ];
+    const rawRows = await this.referralEarningRepository
+      .createQueryBuilder('tx')
+      .select('DATE(tx."createdAt")', 'createAt')
+      .addSelect(
+        `SUM(CASE WHEN tx.type = :credit THEN tx.amount ELSE -tx.amount END)`,
+        'amount',
+      )
+      .where('tx.referrerUserUid = :referrerUserUid', { referrerUserUid })
+      .andWhere('tx.createdAt >= :fromDate', { fromDate })
+      .setParameter('credit', BalanceChangeTypeEnum.Credit)
+      .groupBy('DATE(tx."createdAt")')
+      .orderBy('"createAt"', 'ASC')
+      .getRawMany<{ createAt: string; amount: string }>();
 
-    return this.referralEarningRepositoryMongo
-      .aggregate(pipeline)
-      .toArray() as unknown as { amount: number; createAt: Date }[];
+    return rawRows.map(row => ({
+      createAt: new Date(row.createAt),
+      amount: Number(row.amount),
+    }));
   }
 }

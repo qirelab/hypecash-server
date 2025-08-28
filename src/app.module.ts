@@ -29,11 +29,7 @@ import { TestModule } from './modules/test/test.module';
       serveRoot: '/api/v1/public/',
     }),
     DatabaseModule,
-    TypeOrmModule.forFeature([User, RequestsLogs], 'postgres'),
-    TypeOrmModule.forFeature(
-      [Offer],
-      'mongo',
-    ),
+    TypeOrmModule.forFeature([User, RequestsLogs, Offer], 'postgres'),
     TestModule,
     UserModule,
     AuthModule,

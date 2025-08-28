@@ -11,12 +11,13 @@ import { Offer } from '@/modules/offer/entities/offer.entity';
 import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 import { RequestsLogs } from '@/modules/requestsLogs/entities/requestsLogs.entity';
 import { Review } from '@/modules/review/entities/review.entity';
+import { Task } from '@/modules/task/entities/task.entity';
+import { UserTask } from '@/modules/userTask/entities/usertask.entity';
+import { OfferCallbackTransaction } from '@/modules/offerCallbackTransaction/entities/offerCallbackTransaction.entity';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-
-    // PostgreSQL connection
     TypeOrmModule.forRootAsync({
       name: 'postgres',
       imports: [ConfigModule],
@@ -27,26 +28,10 @@ import { Review } from '@/modules/review/entities/review.entity';
           rejectUnauthorized: false,
         },
         synchronize: true,
-        entities: [User, RequestsLogs, Referral, Review, BalanceTransaction, Cashout],
-      }),
-      inject: [ConfigService],
-    }),
-
-    // MongoDB connection
-    TypeOrmModule.forRootAsync({
-      name: 'mongo',
-      imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        type: 'mongodb',
-        url: configService.get<string>('MONGODB_URL'),
-        database: configService.get<string>('MONGODB_DB'),
-        useUnifiedTopology: true,
-        useNewUrlParser: true,
-        synchronize: false,
         entities: [
-          UserOffer,
-          ReferralEarning,
-          Offer,
+          User, RequestsLogs, Referral, Review,
+          BalanceTransaction, Offer, Task, Cashout, UserOffer,
+          UserTask, ReferralEarning, OfferCallbackTransaction,
         ],
       }),
       inject: [ConfigService],

@@ -9,7 +9,7 @@ import { EarningController } from './earning.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Cashout], 'mongo'),
+    TypeOrmModule.forFeature([Cashout], 'postgres'),
     forwardRef(() => UserModule),
     forwardRef(() => CashoutModule),
     NotificationModule,

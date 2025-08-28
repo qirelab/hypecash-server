@@ -1,9 +1,10 @@
-import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
+import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '@/modules/balanceTransaction/types/balanceTransaction.type';
 
-@Entity('referralEarning')
+@Entity('referral_earnings')
 export class ReferralEarning {
-  @ObjectIdColumn()
-  _id: ObjectId;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
   @Column()
   referredUserUid: string;
@@ -11,18 +12,21 @@ export class ReferralEarning {
   @Column()
   referrerUserUid: string;
 
-  @Column()
-  type: 'credit' | 'debit';
+  @Column({ type: 'varchar' })
+  type: BalanceChangeTypeEnum;
 
-  @Column()
-  reason: string;
+  @Column({ type: 'varchar' })
+  reason: BalanceChangeReasonEnum;
+
+  @Column({ nullable: true })
+  reasonCustom?: string;
 
   @Column({ nullable: true })
   relatedEntityId?: string;
 
-  @Column()
+  @Column('numeric')
   amount: number;
 
-  @Column()
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;
 }

@@ -1,6 +1,6 @@
 import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
 
-@Entity('requests_logs') // в PostgreSQL snake_case принято
+@Entity('requests_logs')
 export class RequestsLogs {
   @PrimaryGeneratedColumn()
   id: number;

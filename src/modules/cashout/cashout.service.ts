@@ -8,6 +8,7 @@ import { Request } from 'express';
 import { UserService } from '@/modules/user/user.service';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
 import { Cashout } from './entities/cashout.entity';
 import { CashoutWithUser } from './types/cashout.type';
 import { PayPalCreatePayoutResponse } from './dtos/cashout.dto';
@@ -188,8 +189,8 @@ export class CashoutService {
     await this.balanceTransactionService.createTransaction({
       userUid: uid,
       amount,
-      type: 'debit',
-      reason: 'cashout',
+      type: BalanceChangeTypeEnum.Debit,
+      reason: BalanceChangeReasonEnum.Cashout,
     });
 
     return result;
