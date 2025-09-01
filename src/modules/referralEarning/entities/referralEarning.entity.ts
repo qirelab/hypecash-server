@@ -18,7 +18,7 @@ export class ReferralEarning {
   @Column({ type: 'varchar' })
   reason: BalanceChangeReasonEnum;
 
-  @Column({ nullable: true })
+  @Column({ type: 'text', nullable: true })
   reasonCustom?: string;
 
   @Column({ nullable: true })
