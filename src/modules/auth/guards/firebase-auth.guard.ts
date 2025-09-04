@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { type Request, type Response } from 'express';
 import { admin } from '../firebase-admin.module';
 
@@ -87,5 +87,23 @@ export class FirebaseAuthGuardMe implements CanActivate {
       });
       return false;
     }
+  }
+}
+
+@Injectable()
+export class BearerAuthGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest();
+    const authHeader: string | undefined = request.headers['authorization'];
+
+    if (!authHeader) {
+      throw new UnauthorizedException('Authorization header is missing');
+    }
+
+    if (!authHeader.startsWith('Bearer ')) {
+      throw new UnauthorizedException('Authorization header must start with Bearer');
+    }
+
+    return true;
   }
 }

@@ -1,14 +1,18 @@
-import { BadRequestException, Controller, Get, HttpStatus, Ip, Logger, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException, Body, Controller, Get, HttpStatus,
+  Ip, Logger, Post, Req, Res, UseGuards, Headers,
+} from '@nestjs/common';
 import { TsRestException, tsRestHandler, TsRestHandler } from '@ts-rest/nest';
 import { type Response } from 'express';
 import { RealIP } from 'nestjs-real-ip';
-import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiHeader, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { APP_CONSTANTS } from '@/constants';
 import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service';
 import { authContract } from '@/api-contracts';
-import { FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
+import { BearerAuthGuard, FirebaseAuthGuard, FirebaseAuthGuardMe, ReqWithUser } from './guards/firebase-auth.guard';
 import { admin } from './firebase-admin.module';
 import { AuthService } from './auth.service';
+import { MobileLoginDto } from './dtos/auth.dto';
 
 
 @Controller()
@@ -33,6 +37,7 @@ export class AuthController {
   public async login(@Res({ passthrough: true }) res: Response, @RealIP() ip: string) {
     return tsRestHandler(authContract.login, async ({ headers, body }) => {
       const accessToken = headers.authorization.replace('Bearer ', '');
+      console.log(accessToken);
       const { referral } = body;
       try {
         const { userInfo } = await this.authService.verifyAndUpsertUser(accessToken, ip, referral);
@@ -82,6 +87,45 @@ export class AuthController {
         };
       }
     });
+  }
+
+  @Post('auth/mobile/login')
+  @UseGuards(BearerAuthGuard)
+  @ApiOperation({ summary: 'Mobile login (redirect into mobile app via deeplink)' })
+  @ApiHeader({
+    name: 'Authorization',
+    description: 'Bearer access token',
+    required: true,
+    example: 'Bearer eyJhbGciOi...',
+  })
+  @ApiBody({ type: MobileLoginDto })
+  @ApiResponse({ status: 302, description: 'Redirect into Hypecash mobile application via deeplink' })
+  async mobileLogin(
+    @Res() res: Response,
+    @Body() body: MobileLoginDto,
+    @Headers('authorization') authorization: string,
+    @RealIP() ip: string,
+  ) {
+    const accessToken = authorization.replace('Bearer ', '');
+    const { referral } = body;
+    try {
+      await this.authService.verifyAndUpsertUser(accessToken, ip, referral);
+      const { sessionCookie } = await this.authService.createSessionCookie(accessToken);
+      const redirectUrl = `${process.env.BITLABS_URL}?session=${sessionCookie}`;
+      return res.redirect(302, redirectUrl);
+    } catch (error) {
+      if (error instanceof Error) {
+        console.error(error);
+        return res.status(HttpStatus.UNAUTHORIZED).json({
+          message: `You're not authorized to access this resource`,
+        });
+      }
+
+      this.logger.error(error);
+      return res.status(500).json({
+        message: error.message ?? 'Internal server error',
+      });
+    }
   }
 
   @TsRestHandler(authContract.me)

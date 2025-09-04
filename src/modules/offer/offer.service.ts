@@ -90,7 +90,7 @@ export class OfferService {
         relatedEntityId,
         reasonCustom,
       },
-        manager,
+      manager,
       );
     };
 
