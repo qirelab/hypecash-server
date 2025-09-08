@@ -17,6 +17,7 @@ import { CashoutService } from '../cashout/cashout.service';
 import { Cashout } from '../cashout/entities/cashout.entity';
 import { OfferStatusEnum, UserOfferEarnings, UserOfferInfo } from '../userOffer/types/userOffer.type';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import { ReferralService } from '../referral/referral.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
@@ -35,6 +36,7 @@ export class UserController {
     private readonly userOfferService: UserOfferService,
     private readonly cashoutService: CashoutService,
     private readonly balanceTransactionService: BalanceTransactionService,
+    private readonly referralService: ReferralService,
   ) { }
 
   @Get()
@@ -162,13 +164,14 @@ export class UserController {
     const earning = await this.balanceTransactionService.getTotalEarnedByUserUid(uid);
     const last30days = await this.balanceTransactionService.getTotalEarnedByUserUidThirtyDaysAgo(uid);
     const countCompletedOffers = await this.userOfferService.getCompletedUserOfferCountByUserUid(uid);
+    const countUserReffer = await this.referralService.getCountReferredUsers(uid);
     return {
       earnings: {
         earning,
         last30days,
         referral: 0,
       },
-      countUserReffer: 0,
+      countUserReffer,
       countCompletedOffers,
     };
   }

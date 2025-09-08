@@ -48,6 +48,7 @@ export class BalanceTransactionService {
       'total',
       )
       .where('tx.userUid = :userUid', { userUid })
+      .andWhere('tx.reason != :reason', { reason: BalanceChangeReasonEnum.Cashout })
       .setParameters({
         credit: BalanceChangeTypeEnum.Credit,
         debit: BalanceChangeTypeEnum.Debit,
@@ -74,6 +75,7 @@ export class BalanceTransactionService {
       'total',
       )
       .where('tx.userUid = :userUid', { userUid })
+      .andWhere('tx.reason != :reason', { reason: BalanceChangeReasonEnum.Cashout })
       .andWhere('tx.createdAt >= :thirtyDaysAgo', { thirtyDaysAgo })
       .setParameters({
         credit: BalanceChangeTypeEnum.Credit,
