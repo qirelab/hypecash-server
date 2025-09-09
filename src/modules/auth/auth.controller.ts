@@ -111,7 +111,7 @@ export class AuthController {
     try {
       await this.authService.verifyAndUpsertUser(accessToken, ip, referral);
       const { sessionCookie } = await this.authService.createSessionCookie(accessToken);
-      const redirectUrl = `${process.env.BITLABS_URL}?session=${sessionCookie}`;
+      const redirectUrl = `${process.env.MOBILE_LOGIN_REDIRECT}?session=${sessionCookie}`;
       return res.redirect(302, redirectUrl);
     } catch (error) {
       if (error instanceof Error) {
