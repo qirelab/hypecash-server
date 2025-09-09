@@ -43,6 +43,7 @@ export class FirebaseAuthGuard implements CanActivate {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        domain: process.env.NODE_ENV === 'production' ? '.hypecash.com' : undefined,
       });
       return false;
     }
@@ -84,6 +85,7 @@ export class FirebaseAuthGuardMe implements CanActivate {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        domain: process.env.NODE_ENV === 'production' ? '.hypecash.com' : undefined,
       });
       return false;
     }
