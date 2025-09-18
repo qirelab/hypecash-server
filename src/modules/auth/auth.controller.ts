@@ -99,7 +99,7 @@ export class AuthController {
     example: 'Bearer eyJhbGciOi...',
   })
   @ApiBody({ type: MobileLoginDto })
-  @ApiResponse({ status: 302, description: 'Redirect into Hypecash mobile application via deeplink' })
+  @ApiResponse({ status: 200, description: 'Return redirect url' })
   async mobileLogin(
     @Res() res: Response,
     @Body() body: MobileLoginDto,
@@ -112,7 +112,7 @@ export class AuthController {
       await this.authService.verifyAndUpsertUser(accessToken, ip, referral);
       const { sessionCookie } = await this.authService.createSessionCookie(accessToken);
       const redirectUrl = `${process.env.MOBILE_LOGIN_REDIRECT}?session=${sessionCookie}`;
-      return res.redirect(302, redirectUrl);
+      return res.json({ redirectUrl });
     } catch (error) {
       if (error instanceof Error) {
         console.error(error);
