@@ -153,7 +153,8 @@ export class OfferController {
     if (!userOffer) {
       await this.userOfferService.create(userUid, offer);
     }
-    const redirectUrl = `${offer.gameUrl}${userUid}`;
+    const redirectUrl = await this.offerService.createRedirectUrl(offer.gameUrl, userUid, offer.partner);
+    console.log(redirectUrl);
     return res.redirect(302, redirectUrl);
   }
 

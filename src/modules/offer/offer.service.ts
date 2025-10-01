@@ -258,6 +258,13 @@ export class OfferService {
     return false;
   }
 
+  async createRedirectUrl(url: string, userUid: string, partner: string): Promise<string> {
+    if (partner === 'Notik') {
+      return url.replace('[user_id]', userUid);
+    }
+    return `${url}${userUid}`;
+  }
+
   @Cron(CronExpression.EVERY_2_HOURS)
   async fetchAndSaveOffersFromBitlabsAPI(): Promise<void> {
     if (this.isFetching) {
