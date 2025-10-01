@@ -2,6 +2,7 @@ import { Body, Controller, Get, Post, Query, Req, UseGuards, UsePipes, Validatio
 import { Request } from 'express';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { QueryDto } from '../review/dtos/Query.dto';
 import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
 import { UserService } from '../user/user.service';
@@ -16,6 +17,7 @@ import { PaypalWithdrawDto } from './dtos/paypal.dto';
 @Controller('cashouts')
 export class CashoutController {
   constructor(
+    @InjectDataSource('postgres')
     private dataSource: DataSource,
     private readonly cashoutService: CashoutService,
     private readonly userService: UserService,
