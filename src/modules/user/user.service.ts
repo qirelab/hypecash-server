@@ -123,8 +123,9 @@ export class UserService {
     return result;
   }
 
-  async checkBalance(uid: string, amount: number): Promise<boolean> {
-    const user = await this.findOne(uid);
+  async checkBalance(uid: string, amount: number, manager?: EntityManager): Promise<boolean> {
+    const repo = manager ? manager.getRepository(User) : this.userRepository;
+    const user = await repo.findOneBy({ uid });
     if (!user) {
       throw new NotFoundException('User not found');
     }
