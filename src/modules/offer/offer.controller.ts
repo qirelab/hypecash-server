@@ -57,6 +57,14 @@ export class OfferController {
   @ApiQuery({ name: 'tranId', required: true })
   @ApiResponse({ status: 200, description: 'Callback processed successfully' })
   async CallBack(@Query() { uid, offerState, offerId, taskId, reward, tranId }: CallBackQueryOffer) {
+    console.log(
+      'uid:', uid,
+      'offerState:', offerState,
+      'offerId:', offerId,
+      'taskId:', taskId,
+      'reward:', reward,
+      'tranId:', tranId,
+    );
     const transaction = await this.offerCallbackTransactionService.findByTranIdAndPartner(tranId, 'Bitlabs');
     if (transaction) {
       throw new ConflictException('Transaction already exists');
