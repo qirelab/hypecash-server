@@ -1,18 +1,22 @@
 import {
-  BadRequestException, ConflictException,
+  BadRequestException,
+  ConflictException,
   Controller, Get, NotFoundException, Param, Query,
   Req, Res, UseGuards, UsePipes, ValidationPipe,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
-import { ObjectId } from 'mongodb';
 import { RealIP } from 'nestjs-real-ip';
 import { type Response } from 'express';
-import { Types } from 'mongoose';
+import { DataSource } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { FirebaseAuthGuard, ReqWithUser } from '@/modules/auth/guards/firebase-auth.guard';
-import { getOverallOfferStatus, mapBitlabsStatusToInternalStatus } from '@/utils/utils';
+import { mapBitlabsStatusToInternalStatus } from '@/utils/utils';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { UserOfferService } from '../userOffer/userOffer.service';
-import { UserService } from '../user/user.service';
+import { UserTaskService } from '../userTask/userTask.service';
+import { UserTaskStatusEnum } from '../userTask/type/userTask.type';
+import { OfferCallbackTransactionService } from '../offerCallbackTransaction/offerCallbackTransaction.service';
+import { OfferCallbackStatusEnum } from '../offerCallbackTransaction/types/offerCallbackTransaction.type';
 import { OfferService } from './offer.service';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferWithTasks } from './types/offer.type';
@@ -24,8 +28,11 @@ export class OfferController {
   constructor(
     private readonly offerService: OfferService,
     private readonly userOfferService: UserOfferService,
-    private readonly userService: UserService,
+    private readonly userTaskService: UserTaskService,
+    private readonly offerCallbackTransactionService: OfferCallbackTransactionService,
     private readonly notificationGateway: NotificationsGateway,
+    @InjectDataSource('postgres')
+    private dataSource: DataSource,
   ) { }
 
   @Get()
@@ -50,85 +57,84 @@ export class OfferController {
   @ApiQuery({ name: 'tranId', required: true })
   @ApiResponse({ status: 200, description: 'Callback processed successfully' })
   async CallBack(@Query() { uid, offerState, offerId, taskId, reward, tranId }: CallBackQueryOffer) {
-    const userOffer = await this.userOfferService.findOneByGameId(uid, offerId);
-    const user = await this.userService.findOne(uid);
-    if (!userOffer || !user) {
-      throw new NotFoundException('User or user offer not found');
-    }
-
-    const isTranExists = userOffer.transactions?.some(transaction => transaction.tranId === tranId);
-    if (isTranExists) {
+    console.log(
+      'uid:', uid,
+      'offerState:', offerState,
+      'offerId:', offerId,
+      'taskId:', taskId,
+      'reward:', reward,
+      'tranId:', tranId,
+    );
+    const transaction = await this.offerCallbackTransactionService.findByTranIdAndPartner(tranId, 'Bitlabs');
+    if (transaction) {
       throw new ConflictException('Transaction already exists');
     }
 
-    const taskIndex = userOffer.tasks.findIndex(task => task.id === taskId);
-    if (taskIndex === -1) {
-      throw new NotFoundException('Task not found in user offer');
-    }
+    try {
+      const userOffer = await this.userOfferService.findByUserUidAndGameIdAndPartner(uid, offerId, 'Bitlabs');
+      if (!userOffer) {
+        throw new NotFoundException('User or user offer not found');
+      }
 
-    const targetTask = userOffer.tasks[taskIndex];
-    const newTaskStatus = mapBitlabsStatusToInternalStatus(offerState);
+      const targetUserTask = userOffer.userTasks.find(
+        (userTask) => userTask.task.taskId === taskId,
+      );
+      if (!targetUserTask) {
+        throw new NotFoundException('Task not found in user offer');
+      }
+      const { id: userTaskId } = targetUserTask;
 
-    if (targetTask.status === 'reconciled') {
-      throw new BadRequestException('Task already reconciled');
-    }
+      const newTaskStatus = mapBitlabsStatusToInternalStatus(offerState);
 
-    if (newTaskStatus !== 'reconciled' && ['completed', 'reconciled'].includes(targetTask.status)) {
-      throw new BadRequestException('Task already completed or reconciled');
-    }
+      if (targetUserTask.status === UserTaskStatusEnum.Reconciled) {
+        throw new BadRequestException('Task already reconciled');
+      }
 
-    let isRewardReceived = targetTask.rewardReceived;
-    if (newTaskStatus === 'completed' && !['completed', 'reconciled'].includes(targetTask.status)) {
-      isRewardReceived = await this.offerService.handleBalanceChange({
-        userUid: uid,
-        amount: reward,
-        type: 'credit',
-        reason: 'task_completed',
-        relatedEntityId: taskId,
+      if (
+        newTaskStatus !== UserTaskStatusEnum.Reconciled &&
+        [UserTaskStatusEnum.Completed, UserTaskStatusEnum.Reconciled].includes(targetUserTask.status)
+      ) {
+        throw new BadRequestException('Task already completed or reconciled');
+      }
+      await this.dataSource.manager.transaction(async (manager) => {
+        const isBalanceChanged = await this.offerService.updateBalanceOnTaskStatusChange(
+          uid,
+          userTaskId,
+          newTaskStatus,
+          targetUserTask.status,
+          targetUserTask.task.price,
+          reward,
+          manager,
+        );
+
+        await this.userTaskService.updateStatusAndReward(
+          userTaskId,
+          newTaskStatus,
+          isBalanceChanged ? isBalanceChanged : targetUserTask.rewardReceived,
+          manager,
+        );
+        await this.userOfferService.recalcAndUpdateStatus(userOffer.id, manager);
+        await this.offerCallbackTransactionService.log({
+          tranId, userUid: uid,
+          gameId: offerId, taskId,
+          taskState: offerState,
+          reward, status: OfferCallbackStatusEnum.SUCCESS, partner: 'Bitlabs',
+        });
       });
-    } else if (newTaskStatus === 'reconciled' && targetTask.status !== 'completed') {
-      const adjustment = targetTask.price - reward;
-      isRewardReceived = await this.offerService.handleBalanceChange({
-        userUid: uid,
-        amount: adjustment,
-        type: 'credit',
-        reason: 'task_reconciled',
-        relatedEntityId: taskId,
+
+      this.notificationGateway.sendUpdateOffer(uid, userOffer.offerId);
+      return { status: 'ok' };
+    } catch (error) {
+      await this.offerCallbackTransactionService.log({
+        tranId, userUid: uid,
+        gameId: offerId, taskId,
+        taskState: offerState, reward,
+        status: OfferCallbackStatusEnum.FAIL, partner: 'Bitlabs',
+        errorMessage: error.message || 'Unknown error',
       });
-    } else if (newTaskStatus === 'reconciled' && targetTask.status === 'completed') {
-      isRewardReceived = await this.offerService.handleBalanceChange({
-        userUid: uid,
-        amount: reward,
-        type: 'debit',
-        reason: 'task_reconciled',
-        relatedEntityId: taskId,
-      });
+
+      throw error;
     }
-
-    const updatedTask = {
-      ...targetTask,
-      status: newTaskStatus,
-      completionDate: targetTask.status !== 'not-started' ? targetTask.completionDate : new Date(),
-      rewardReceived: isRewardReceived,
-    };
-
-    const updatedTasks = [...userOffer.tasks];
-    updatedTasks[taskIndex] = updatedTask;
-
-    const updatedStatus = getOverallOfferStatus({ ...userOffer, tasks: updatedTasks });
-    await this.userOfferService.save({
-      ...userOffer,
-      status: updatedStatus,
-      tasks: updatedTasks,
-      transactions: [
-        ...(userOffer.transactions ?? []),
-        {
-          tranId,
-        },
-      ],
-    });
-    this.notificationGateway.sendUpdateOffer(uid, userOffer.offer._id.toString());
-    return null;
   }
 
 
@@ -139,36 +145,24 @@ export class OfferController {
   @ApiResponse({ status: 302, description: 'Redirect to external offer URL' })
   async redirectToExternal(@Res() res: Response, @Param() params: { userUid: string, offerId: string }) {
     const { userUid, offerId } = params;
-
-    if (!Types.ObjectId.isValid(offerId)) {
+    if (!offerId) {
       throw new BadRequestException('Invalid offerId');
     }
     if (!userUid || userUid.length < 3) {
       throw new BadRequestException('Invalid uid');
     }
 
-    const objectId = new ObjectId(offerId);
-    const offer = await this.offerService.findOfferById(objectId);
-
+    const offer = await this.offerService.findOfferById(offerId);
     if (!offer) {
       throw new NotFoundException('Offer not found');
     }
 
-    const userOffer = await this.userOfferService.findOne(userUid, objectId);
+    const userOffer = await this.userOfferService.findOne(userUid, offerId);
     if (!userOffer) {
-      await this.userOfferService.create({
-        userUid,
-        status: 'in-progress',
-        offer,
-        tasks: offer.tasks.map(task => ({
-          ...task,
-          completionDate: null,
-          rewardReceived: false,
-          status: 'not-started',
-        })),
-      });
+      await this.userOfferService.create(userUid, offer);
     }
-    const redirectUrl = `${offer.gameUrl}${userUid}`;
+    const redirectUrl = await this.offerService.createRedirectUrl(offer.gameUrl, userUid, offer.partner);
+    console.log(redirectUrl);
     return res.redirect(302, redirectUrl);
   }
 
@@ -177,14 +171,13 @@ export class OfferController {
   @ApiOperation({ summary: 'Get specific offer with tasks' })
   @ApiResponse({ status: 200, description: 'Detailed offer with tasks', type: OfferWithTasks })
   async getOffer(@Req() req: ReqWithUser, @Param('id') id: string): Promise<OfferWithTasks> {
-    const objectId = new ObjectId(id);
-    const offer = await this.offerService.findOfferById(objectId);
-    const userOffer = await this.userOfferService.findOne(req.user.uid, objectId);
+    const offer = await this.offerService.findOfferById(id);
+    const userOffer = await this.userOfferService.findOne(req.user.uid, id);
     if (!offer) {
       throw new NotFoundException('Offer not found');
     }
     return {
-      id: offer._id.toString(),
+      id: offer.id,
       gameId: offer.gameId,
       name: offer.name,
       price: offer.price,
@@ -199,7 +192,18 @@ export class OfferController {
       type: offer.type,
       popularity: offer.popularity,
       gameUrl: offer.gameUrl,
-      tasks: userOffer ? userOffer.tasks : offer.tasks.map(task => ({ ...task, status: 'not-started' })),
+      tasks: userOffer ? userOffer.userTasks.map(userTask => ({
+        ...userTask.task,
+        rewardReceived: userTask.rewardReceived,
+        completionDate: userTask.completionDate,
+        status: userTask.status,
+      }))
+        : offer.tasks.map(task => ({
+          ...task,
+          rewardReceived: false,
+          completionDate: null,
+          status: 'not-started',
+        })),
     };
   }
 }

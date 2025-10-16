@@ -8,6 +8,13 @@ export class CallBackGuard implements CanActivate {
   constructor(private configService: ConfigService) { }
   public async canActivate(context: ExecutionContext): Promise<boolean> {
     try {
+      // must deleted, only for test
+      const isProd = this.configService.get<string>('NODE_ENV') === 'production';
+      const isFeatureXEnable = this.configService.get<string>('FEATURE_X_ENABLED') === 'true';
+      if(!isProd && isFeatureXEnable) {
+        return true;
+      }
+      /////////
       const req = context.switchToHttp().getRequest<Request>();
       const url = req.originalUrl.split('?')[1];
       const secretKey = this.configService.get<string>('BITLABS_SECRET_KEY');

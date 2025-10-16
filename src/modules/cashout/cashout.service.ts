@@ -2,12 +2,13 @@ import { randomUUID } from 'crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import * as paypal from 'paypal-rest-sdk';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Between, EntityManager, Repository } from 'typeorm';
 import axios from 'axios';
 import { Request } from 'express';
 import { UserService } from '@/modules/user/user.service';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
 import { Cashout } from './entities/cashout.entity';
 import { CashoutWithUser } from './types/cashout.type';
 import { PayPalCreatePayoutResponse } from './dtos/cashout.dto';
@@ -118,14 +119,15 @@ export class CashoutService {
     return avgTimeInSeconds * 1000;
   }
 
-  async create(uid: string, cashoutData: Partial<Cashout>): Promise<Cashout> {
+  async create(uid: string, cashoutData: Partial<Cashout>, manager?: EntityManager): Promise<Cashout> {
+    const repo = manager ? manager.getRepository(Cashout) : this.cashoutRepository;
     const user = await this.userService.findOne(uid);
-    const newCashout = this.cashoutRepository.create({
+    const newCashout = repo.create({
       ...cashoutData,
       userId: user.uid,
       user: user,
     });
-    await this.cashoutRepository.save(newCashout);
+    await repo.save(newCashout);
 
     this.notificationsGateway.sendCashoutNotification({
       id: newCashout.id,
@@ -138,22 +140,26 @@ export class CashoutService {
     return newCashout;
   }
 
-  async update(id: string, updateData: Partial<Cashout>): Promise<Cashout> {
-    const cashout = await this.cashoutRepository.findOne({
+  async update(id: string, updateData: Partial<Cashout>, manager?: EntityManager): Promise<Cashout> {
+    const repo = manager ? manager.getRepository(Cashout) : this.cashoutRepository;
+    const cashout = await repo.findOne({
       where: { id },
       relations: ['user'],
     });
     if (!cashout) {
       throw new NotFoundException(`Cashout with id ${id} not found`);
     }
-    await this.cashoutRepository.update(id, updateData);
-    return this.cashoutRepository.findOne({
+    await repo.update(id, updateData);
+    return repo.findOne({
       where: { id },
       relations: ['user'],
     });
   }
 
-  async sendPayoutByPayPal(email: string, amount: number, uid: string): Promise<PayPalCreatePayoutResponse> {
+  async sendPayoutByPayPal(
+    email: string, amount: number, uid: string, manager?: EntityManager,
+  ): Promise<PayPalCreatePayoutResponse> {
+
     const sender_batch_id = `batch-${randomUUID()}`;
     const payout = {
       sender_batch_header: {
@@ -175,7 +181,7 @@ export class CashoutService {
       ],
     };
 
-    await this.userService.checkBalance(uid, amount);
+    await this.userService.checkBalance(uid, amount, manager);
     const result = await new Promise<PayPalCreatePayoutResponse>((resolve, reject) => {
       paypal.payout.create(payout, (error, result) => {
         if (error) {
@@ -184,13 +190,13 @@ export class CashoutService {
         return resolve(result);
       });
     });
-    await this.userService.decreaseBalance(uid, amount);
+    await this.userService.decreaseBalance(uid, amount, manager);
     await this.balanceTransactionService.createTransaction({
       userUid: uid,
       amount,
-      type: 'debit',
-      reason: 'cashout',
-    });
+      type: BalanceChangeTypeEnum.Debit,
+      reason: BalanceChangeReasonEnum.Cashout,
+    }, manager);
 
     return result;
   }

@@ -1,4 +1,3 @@
-// src/selenium.service.ts
 import { Injectable } from '@nestjs/common';
 import { Builder, By, WebDriver } from 'selenium-webdriver';
 import * as chrome from 'selenium-webdriver/chrome';

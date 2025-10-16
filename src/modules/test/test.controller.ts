@@ -4,13 +4,17 @@ import { RequestsLogsService } from '@/modules/requestsLogs/requestsLogs.service
 import { ReferralService } from '../referral/referral.service';
 import { ReviewService } from '../review/review.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import { OfferService } from '../offer/offer.service';
 import { CashoutService } from '../cashout/cashout.service';
+import { UserOfferService } from '../userOffer/userOffer.service';
+import { ReferralEarningService } from '../referralEarning/referralEarning.service';
+import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
+import { OfferStatusEnum } from '../userOffer/types/userOffer.type';
 
 @Controller('test')
 export class TestController {
-  private uid = 'Tx8zklDNESSRSlH1aF8s5I4ykKm1';
+  private uid = '0JG6JXPb2KUS7e8e68GkPpBTeuz1';
   private cashoutTestUid = 'RbLA5Bzs76aGK9XwyhF2j3qm7Y83';
-
   //requests_logs
   private ip = '192.168.0.1';
   private interval_log = 50_000;
@@ -21,19 +25,50 @@ export class TestController {
     private readonly referralService: ReferralService,
     private readonly reviewService: ReviewService,
     private readonly balanceTransactionService: BalanceTransactionService,
+    private readonly offerService: OfferService,
     private readonly cashoutService: CashoutService,
+    private readonly userOfferService: UserOfferService,
+    private readonly referralEarningService: ReferralEarningService,
   ) { }
 
   private referrerUid = 'user_referrer_001';
-  private referredUid = 'user_referred_002';
+  private referredUid = 'wRmaM2HFnpQTLmOth4vvRpGYufh2';
 
   //balance_trans
   private readonly testCreateTransactionData = {
     userUid: this.uid,
     amount: 123,
-    type: 'debit' as const,
-    reason: 'affiliates_claim',
+    type: BalanceChangeTypeEnum.Credit,
+    reason: BalanceChangeReasonEnum.AffiliatesClaim,
   };
+
+  // //offers
+  // private offer = {
+  //   gameId: 'test-game-id',
+  //   name: 'Test Offer',
+  //   price: 10,
+  //   image: 'https://example.com/image.jpg',
+  //   description: 'Description here11111',
+  //   isAndroid: true,
+  //   isIos: false,
+  //   isDesktop: true,
+  //   requirements: 'Do something',
+  //   partner: 'PartnerName',
+  //   type: 'singleplayer',
+  //   popularity: 5,
+  //   gameUrl: 'https://example.com/play',
+  //   countries: ['US', 'UK'],
+  //   status: 'active',
+  //   createdAt: new Date(),
+  //   updatedAt: new Date(),
+  //   tasks: [
+  //     {
+  //       taskId: '123',
+  //       price: 1000,
+  //       description: 'sdadads',
+  //     },
+  //   ],
+  // } as any;
 
   @Post('increase-balance')
   async testIncreaseBalance() {
@@ -156,6 +191,73 @@ export class TestController {
     return this.balanceTransactionService.createTransaction(this.testCreateTransactionData);
   }
 
+  // === OfferService ===
+  @Post('offer/change-status-to-expired')
+  async changeStatusToExpired() {
+    const gameIds = ['test-game-id', '102', '103'];
+    const partner = 'PartnerName';
+    return await this.offerService.changeStatusToExpiredByGameId(gameIds, partner);
+  }
+
+  @Post('offer/balance-change')
+  async handleBalanceChange() {
+    const mockData = {
+      userUid: '0JG6JXPb2KUS7e8e68GkPpBTeuz1',
+      amount: 500,
+      type: BalanceChangeTypeEnum.Credit,
+      reason: BalanceChangeReasonEnum.Other,
+      reasonCustom: 'Test balance credit',
+      relatedEntityId: 'REL-ENTITY-001',
+    };
+
+    const user = await this.userService.findOne(mockData.userUid);
+    console.log(user.balance);
+    await this.offerService.handleBalanceChange(mockData);
+    const user2 = await this.userService.findOne(mockData.userUid);
+    console.log(user2.balance);
+    return true;
+  }
+
+  // @Post('offer')
+  // async findOfferById() {
+  //   return await this.offerService.findOfferById(this.offer.id);
+  // }
+
+  // @Post('offer/create-or-update')
+  // async createOrUpdate() {
+  //   return await this.offerService.createOrUpdate(this.offer);
+  // }
+
+  // @Post('offer/all') //Надо будет протестировать
+  // async findAll() {
+  //   const mockParams = {
+  //     sort: 'popularity',
+  //     offset: 0,
+  //     limit: 20,
+  //   } as any;
+  //   const mockIp = '127.0.0.1';
+  //   return await this.offerService.findAll(mockParams, mockIp);
+  // }
+
+  // @Post('offer/calculate-status')
+  // async calculateStatus() {
+  //   const mockTasks: TaskWithUserStatus[] = [
+  //     { id: 'task-1', price: 5, description: 'Install the app', status: 'not-started' },
+  //     { id: 'task-2', price: 3, description: 'Reach level 5', status: 'not-started' },
+  //     { id: 'task-3', price: 2, description: 'Leave a review', status: 'not-started' },
+  //   ];
+  //   return this.offerService.calculateStatus(mockTasks);
+  // }
+
+  @Post('offer/fetch-from-bitlabs')
+  async fetchAndSaveOffersFromBitlabsAPI() {
+    return await this.offerService.fetchAndSaveOffersFromBitlabsAPI();
+  }
+
+  // @Post('calculate-popularity')
+  // async calculatePopularity() {
+  //   return this.offerService.calculatePopularity();
+  // }
   // === CashoutService тесты ===
 
   @Post('create-test-cashouts')
@@ -196,5 +298,79 @@ export class TestController {
         transactionId: c.transactionId,
       })),
     };
+  }
+
+  // === BalanceTransactionService ===
+
+  // @Post('user-offers/find-one')
+  // async testFindOne() {
+  //   return await this.userOfferService.findOne(this.uid, this.offer.id);
+  // }
+
+  // @Post('user-offers/create')
+  // async testCreate() {
+  //   const offer = await this.offerService.findOfferById(this.offer.id);
+  //   return await this.userOfferService.create(this.uid, offer);
+  // }
+
+  @Post('user-offers/get-user-offers')
+  async testGetUserOffers() {
+    return this.userOfferService.getUserOffers(this.uid, 5, 0);
+  }
+
+  @Post('user-offers/get-offer-user-counts')
+  async testGetOfferUserCounts() {
+    return this.userOfferService.getOfferUserCounts();
+  }
+
+  @Post('user-offers/get-completed-user-offer-count')
+  async testGetCompletedUserOfferCountByUserUid() {
+    return this.userOfferService.getCompletedUserOfferCountByUserUid(this.uid);
+  }
+
+  @Post('user-offers/get-user-earnings-offers')
+  async testGetUserEarningsOffers() {
+    const status = OfferStatusEnum.Completed;
+    const limit = 5;
+    const offset = 0;
+    return this.userOfferService.getUserEarningsOffers(this.uid, status, limit, offset);
+  }
+
+  // === ReferralEarningService тесты ===
+
+  @Post('referral-earnings/calculate-total')
+  async testCalculateReferralEarnings() {
+    const fromDate = new Date();
+    fromDate.setDate(fromDate.getDate() - 30);
+    const total = await this.referralEarningService.calculateReferralEarnings(this.referrerUid, fromDate);
+    return { referrerUid: this.referrerUid, total };
+  }
+
+  @Post('referral-earnings/by-referrer')
+  async testGetReferralEarningsByReferrer() {
+    const data = await this.referralEarningService.getReferralEarningsByReferrer(this.referrerUid);
+    return { referrerUid: this.referrerUid, data };
+  }
+
+  @Post('referral-earnings/chart')
+  async testGetChartEarnings() {
+    const data = await this.referralEarningService.getChartEarnings(this.referrerUid, 30);
+    return { referrerUid: this.referrerUid, data };
+  }
+
+  @Post('referral-earnings/create')
+  async testCreateReferralEarning() {
+    const amount = 100;
+    const type = BalanceChangeTypeEnum.Credit;
+    const reasonCustom = 'Test referral earning';
+    const referralEarning = await this.referralEarningService.findReferrerAndCreateReferralEarning({
+      referredUserUid: this.referredUid,
+      amount,
+      type,
+      reason: BalanceChangeReasonEnum.Other,
+      reasonCustom,
+    },
+    );
+    return { referralEarning };
   }
 }

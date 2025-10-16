@@ -1,10 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { getNextEligibleTier, getTierInfo } from '@/utils/utils';
 import { ReferralEarningService } from '../referralEarning/referralEarning.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { UserService } from '../user/user.service';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { ReferralService } from '../referral/referral.service';
+import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
 import { LeaderboardUserDto, UserReferredDto } from './types/affiliates.type';
 
 @Injectable()
@@ -15,6 +18,8 @@ export class AffiliatesService {
     private readonly userService: UserService,
     private readonly userOfferService: UserOfferService,
     private readonly referralService: ReferralService,
+    @InjectDataSource('postgres')
+    private dataSource: DataSource,
   ) { }
 
   async getCommisionReferrerUserUid(referrerUserUid: string): Promise<number> {
@@ -47,17 +52,19 @@ export class AffiliatesService {
     if (claimedAmount <= 0) {
       throw new BadRequestException('Claimed amount must be greater than zero.');
     }
-    const balanceChanged = await this.userService.increaseBalance(userUid, claimedAmount);
-    if (balanceChanged) {
-      await this.balanceTransactionService.createTransaction({
-        userUid,
-        amount: claimedAmount,
-        type: 'credit',
-        reason: 'affiliates_claim',
-      });
-      return claimedAmount;
-    }
-    return 0;
+    return await this.dataSource.manager.transaction(async (manager) => {
+      const balanceChanged = await this.userService.increaseBalance(userUid, claimedAmount, manager);
+      if (balanceChanged) {
+        await this.balanceTransactionService.createTransaction({
+          userUid,
+          amount: claimedAmount,
+          type: BalanceChangeTypeEnum.Credit,
+          reason: BalanceChangeReasonEnum.AffiliatesClaim,
+        }, manager);
+        return claimedAmount;
+      }
+      return 0;
+    });
   }
 
   async getTopAffiliates(): Promise<LeaderboardUserDto[]> {
@@ -86,7 +93,7 @@ export class AffiliatesService {
       allReferredUsers.map(async ({ referredUserUid }) => {
         const user = await this.userService.findOne(referredUserUid);
         const earnings = referredUsersEarnedMoney.find(e => e.referredUserUid === referredUserUid);
-        const countCompletedOffers = await this.userOfferService.getUserOfferCountByUserUid(referredUserUid);
+        const countCompletedOffers = await this.userOfferService.getCompletedUserOfferCountByUserUid(referredUserUid);
 
         return {
           referrerUserUid: uid,

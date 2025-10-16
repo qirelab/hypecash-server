@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { admin } from '../auth/firebase-admin.module';
 import { User } from './entities/user.entity';
@@ -26,21 +26,23 @@ export class UserService {
     });
   }
 
-  async increaseBalance(uid: string, amount: number): Promise<number> {
-    const user = await this.userRepository.findOneBy({ uid });
+  async increaseBalance(uid: string, amount: number, manager?: EntityManager): Promise<number> {
+    const repo = manager ? manager.getRepository(User) : this.userRepository;
+    const user = await repo.findOneBy({ uid });
     if (!user) {
       throw new NotFoundException(`User with uid ${uid} not found`);
     }
 
-    await this.userRepository.increment({ uid }, 'balance', amount);
-    const updatedUser = await this.userRepository.findOneBy({ uid });
+    await repo.increment({ uid }, 'balance', amount);
+    const updatedUser = await repo.findOneBy({ uid });
 
     this.notificationGateway.sendUpdateBalance(uid, updatedUser.balance);
     return updatedUser.balance;
   }
 
-  async decreaseBalance(uid: string, amount: number): Promise<number> {
-    const user = await this.userRepository.findOneBy({ uid });
+  async decreaseBalance(uid: string, amount: number, manager?: EntityManager): Promise<number> {
+    const repo = manager ? manager.getRepository(User) : this.userRepository;
+    const user = await repo.findOneBy({ uid });
     if (!user) {
       throw new NotFoundException(`User with uid ${uid} not found`);
     }
@@ -49,9 +51,8 @@ export class UserService {
       throw new BadRequestException('Insufficient funds');
     }
 
-    await this.userRepository.increment({ uid }, 'balance', -amount);
-
-    const updatedUser = await this.userRepository.findOneBy({ uid });
+    await repo.increment({ uid }, 'balance', -amount);
+    const updatedUser = await repo.findOneBy({ uid });
 
     this.notificationGateway.sendUpdateBalance(uid, updatedUser.balance);
     return updatedUser.balance;
@@ -122,8 +123,9 @@ export class UserService {
     return result;
   }
 
-  async checkBalance(uid: string, amount: number): Promise<boolean> {
-    const user = await this.findOne(uid);
+  async checkBalance(uid: string, amount: number, manager?: EntityManager): Promise<boolean> {
+    const repo = manager ? manager.getRepository(User) : this.userRepository;
+    const user = await repo.findOneBy({ uid });
     if (!user) {
       throw new NotFoundException('User not found');
     }

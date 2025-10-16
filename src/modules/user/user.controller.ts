@@ -15,8 +15,9 @@ import { OfferShortInfo } from '../offer/types/offer.type';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { CashoutService } from '../cashout/cashout.service';
 import { Cashout } from '../cashout/entities/cashout.entity';
-import { UserOfferInfo } from '../userOffer/types/userOffer.type';
+import { OfferStatusEnum, UserOfferEarnings, UserOfferInfo } from '../userOffer/types/userOffer.type';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
+import { ReferralService } from '../referral/referral.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/user.dto';
@@ -35,6 +36,7 @@ export class UserController {
     private readonly userOfferService: UserOfferService,
     private readonly cashoutService: CashoutService,
     private readonly balanceTransactionService: BalanceTransactionService,
+    private readonly referralService: ReferralService,
   ) { }
 
   @Get()
@@ -129,12 +131,12 @@ export class UserController {
   @ApiResponse({ status: 200, description: 'User offers', type: [PaginatedResponse<UserOfferInfo>] })
   async getFilteredEarnings(
     @Req() req: ReqWithUser,
-    @Query('status') status?: string,
+    @Query('status') status?: OfferStatusEnum,
     @Query('type') type?: string,
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
-  ): Promise<PaginatedResponse<UserOfferInfo>> {
-    let result: PaginatedResponse<UserOfferInfo> = {
+  ): Promise<PaginatedResponse<UserOfferEarnings>> {
+    let result: PaginatedResponse<UserOfferEarnings> = {
       data: [],
       meta: {
         total: 0,
@@ -161,14 +163,15 @@ export class UserController {
     const { uid } = req.user;
     const earning = await this.balanceTransactionService.getTotalEarnedByUserUid(uid);
     const last30days = await this.balanceTransactionService.getTotalEarnedByUserUidThirtyDaysAgo(uid);
-    const countCompletedOffers = await this.userOfferService.getUserOfferCountByUserUid(uid);
+    const countCompletedOffers = await this.userOfferService.getCompletedUserOfferCountByUserUid(uid);
+    const countUserReffer = await this.referralService.getCountReferredUsers(uid);
     return {
       earnings: {
         earning,
         last30days,
         referral: 0,
       },
-      countUserReffer: 0,
+      countUserReffer,
       countCompletedOffers,
     };
   }

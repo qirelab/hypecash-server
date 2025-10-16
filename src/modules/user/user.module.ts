@@ -10,15 +10,15 @@ import { UserOfferModule } from '../userOffer/userOffer.module';
 import { CashoutModule } from '../cashout/cashout.module';
 import { BalanceTransactionModule } from '../balanceTransaction/balanceTransaction.module';
 import { ReferralModule } from '../referral/referral.module';
+import { BalanceTransaction } from '../balanceTransaction/entities/balanceTransaction.entity';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, RequestsLogs], 'postgres'),
+    TypeOrmModule.forFeature([User, RequestsLogs, BalanceTransaction], 'postgres'),
     OfferModule, UserOfferModule,
-    forwardRef(() => OfferModule),
     forwardRef(() => CashoutModule), UserOfferModule, NotificationModule, BalanceTransactionModule, ReferralModule,
   ],
   controllers: [UserController],

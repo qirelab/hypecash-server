@@ -5,7 +5,7 @@ export class OfferWithTasks {
   @ApiProperty()
   id: string;
   @ApiProperty()
-  gameId: number;
+  gameId: string;
   @ApiProperty()
   name: string;
   @ApiProperty()

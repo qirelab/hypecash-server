@@ -1,53 +1,34 @@
 import * as crypto from 'crypto';
 import { Request } from 'express';
-import { UserOffer } from '@/modules/userOffer/entities/userOffer.entity';
+import { UserTaskStatusEnum } from '@/modules/userTask/type/userTask.type';
+import { OfferStatusEnum } from '@/modules/userOffer/types/userOffer.type';
 
-export const mapBitlabsStatusToInternalStatus = (status: string): 'not-started' | 'in-progress' | 'completed' | 'reconciled' => {
+export const mapBitlabsStatusToInternalStatus = (status: string): UserTaskStatusEnum => {
   switch (status.toLowerCase()) {
     case 'not-started':
-      return 'not-started';
+      return UserTaskStatusEnum.NotStarted;
     case 'pending':
-      return 'in-progress';
+      return UserTaskStatusEnum.InProgress;
     case 'reconciled':
-      return 'reconciled';
+      return UserTaskStatusEnum.Reconciled;
     case 'completed':
-      return 'completed';
+      return UserTaskStatusEnum.Completed;
     default:
-      return 'not-started';
+      return UserTaskStatusEnum.NotStarted;
   }
 };
 
-export const getOverallOfferStatus = (offer: UserOffer): 'expired' | 'not-started' | 'in-progress' | 'completed' => {
-  let hasPending = false;
-  let hasCompleted = false;
-  let hasNotStarted = false;
-  const { tasks } = offer;
-
-  if (offer.status === 'expired') {
-    return 'expired';
+export const calculateStatusForOffer = (statuses: UserTaskStatusEnum[]): OfferStatusEnum => {
+  if (statuses.every(status => status === UserTaskStatusEnum.Completed)) {
+    return OfferStatusEnum.Completed;
   }
-
-  if (!tasks || tasks.length === 0) {
-    return 'not-started';
+  if (statuses.some(status => status === UserTaskStatusEnum.InProgress)) {
+    return OfferStatusEnum.InProgress;
   }
-
-  for (const task of tasks) {
-    if (task.status === 'in-progress') {
-      hasPending = true;
-    } else if (task.status === 'completed' || task.status === 'reconciled') {
-      hasCompleted = true;
-    } else if (task.status === 'not-started') {
-      hasNotStarted = true;
-    }
+  if (statuses.some(status => status === UserTaskStatusEnum.Completed)) {
+    return OfferStatusEnum.InProgress;
   }
-
-  if (hasCompleted && !hasPending && !hasNotStarted) {
-    return 'completed';
-  } else if (hasNotStarted && !hasPending && !hasCompleted) {
-    return offer.status === 'in-progress' ? 'in-progress' : 'not-started';
-  } else {
-    return 'in-progress';
-  }
+  return OfferStatusEnum.InProgress;
 };
 
 export const checkHash = (url: string, secretKey: string): boolean => {

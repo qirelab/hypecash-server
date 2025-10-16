@@ -1,22 +1,25 @@
-import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, OneToMany, Unique } from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
 import { Task } from '@/modules/task/entities/task.entity';
+import { UserOffer } from '@/modules/userOffer/entities/userOffer.entity';
+import { OfferStatusEnum } from '@/modules/userOffer/types/userOffer.type';
 
 @Entity('offers')
+@Unique(['gameId', 'partner'])
 export class Offer {
+  @PrimaryGeneratedColumn('uuid')
   @ApiProperty({ type: String })
-  @ObjectIdColumn()
-  _id: ObjectId;
+  id: string;
 
   @Column()
   @ApiProperty()
-  gameId: number;
+  gameId: string;
 
   @Column()
   @ApiProperty()
   name: string;
 
-  @Column()
+  @Column('decimal')
   @ApiProperty()
   price: number;
 
@@ -24,7 +27,7 @@ export class Offer {
   @ApiProperty()
   image: string;
 
-  @Column()
+  @Column({ type: 'text' })
   @ApiProperty()
   description: string;
 
@@ -40,7 +43,7 @@ export class Offer {
   @ApiProperty()
   isDesktop: boolean;
 
-  @Column()
+  @Column({ type: 'text' })
   @ApiProperty()
   requirements: string;
 
@@ -60,15 +63,25 @@ export class Offer {
   @ApiProperty()
   gameUrl: string;
 
-  @Column()
+  @Column('varchar', { array: true })
   @ApiProperty({ type: [String] })
   countries: string[];
 
-  @Column()
   @ApiProperty({ type: () => [Task] })
+  @OneToMany(() => Task, (task) => task.offer, { eager: true })
   tasks: Task[];
 
-  @Column({ default: 'active' })
-  @ApiProperty({ default: 'active' })
-  status: string;
+  @ApiProperty({ type: () => [UserOffer] })
+  @OneToMany(() => UserOffer, (userOffer) => userOffer.offer)
+  userOffers: UserOffer[];
+
+  @Column({ default: OfferStatusEnum.Active })
+  @ApiProperty({ default: OfferStatusEnum.Active })
+  status: OfferStatusEnum;
+
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  createdAt: Date;
+
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  updatedAt: Date;
 }

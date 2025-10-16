@@ -1,39 +1,59 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MongoRepository, ObjectId, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { PaginatedResponse } from '@/api-contracts';
+import { calculateStatusForOffer } from '@/utils/utils';
 import { OfferShortInfo } from '../offer/types/offer.type';
+import { UserTaskService } from '../userTask/userTask.service';
+import { Offer } from '../offer/entities/offer.entity';
 import { UserOffer } from './entities/userOffer.entity';
-import { UserOfferInfo } from './types/userOffer.type';
+import { OfferStatusEnum, UserOfferEarnings } from './types/userOffer.type';
 
 interface UserEarningsWhereConditions {
   userUid: string;
-  status?: string;
+  status?: OfferStatusEnum;
 }
 
 @Injectable()
 export class UserOfferService {
   constructor(
-    @InjectRepository(UserOffer, 'mongo')
+    @InjectRepository(UserOffer, 'postgres')
     private readonly userOfferRepository: Repository<UserOffer>,
-    @InjectRepository(UserOffer, 'mongo')
-    private readonly userOfferRepositoryMongo: MongoRepository<UserOffer>,
+    private readonly userTaskService: UserTaskService,
   ) { }
 
-  async findOne(userUid: string, offerId: ObjectId): Promise<UserOffer | undefined> {
-    return await this.userOfferRepositoryMongo.findOne({
+  async findByUserUidAndGameIdAndPartner(userUid: string, gameId: string, partner: string): Promise<UserOffer> {
+    const userOffer = await this.userOfferRepository.findOne({
       where: {
         userUid,
-        'offer._id': offerId,
+        offer: {
+          gameId,
+          partner,
+        },
       },
     });
+
+    if (!userOffer) {
+      throw new NotFoundException(
+        `UserOffer not found for userUid=${userUid}, gameId=${gameId}, parntner=${partner}`,
+      );
+    }
+
+    return userOffer;
   }
 
-  async findOneByGameId(userUid: string, gameId: number): Promise<UserOffer | null> {
-    return await this.userOfferRepositoryMongo.findOne({
+  async findOne(userUid: string, offerId: string): Promise<UserOffer | null> {
+    return await this.userOfferRepository.findOne({
       where: {
-        userUid: userUid,
-        'offer.gameId': gameId,
+        userUid,
+        offerId,
+      },
+      order: {
+        userTasks: {
+          task: {
+            position: 'ASC',
+          },
+        },
       },
     });
   }
@@ -42,9 +62,27 @@ export class UserOfferService {
     await this.userOfferRepository.save(updateData);
   }
 
-  async create(userOfferData: Partial<UserOffer>): Promise<UserOffer | null> {
-    const offer = this.userOfferRepository.create(userOfferData);
-    return await this.userOfferRepository.save(offer);
+  async create(userUid: string, offer: Offer): Promise<UserOffer> {
+    const userOffer = this.userOfferRepository.create({
+      userUid,
+      offerId: offer.id,
+      status: OfferStatusEnum.InProgress,
+    });
+    const savedUserOffer = await this.userOfferRepository.save(userOffer);
+
+    if (offer.tasks?.length) {
+      await this.userTaskService.createMany(
+        savedUserOffer.id,
+        offer.tasks.map(task => ({
+          ...task,
+          completionDate: null,
+          rewardReceived: false,
+          status: 'not-started',
+        })),
+      );
+    }
+
+    return savedUserOffer;
   }
 
   async getUserOffers(userUid: string, limit: number = 10, offset: number = 0): Promise<{
@@ -53,9 +91,9 @@ export class UserOfferService {
   }> {
     const [userOffers, total] = await this.userOfferRepository.findAndCount({
       where: { userUid },
-      select: ['offer'],
       take: limit,
       skip: offset,
+      relations: ['offer'],
     });
     return {
       meta: {
@@ -64,54 +102,72 @@ export class UserOfferService {
         offset,
       },
       data: userOffers.map(userOffer => ({
-        id: userOffer.offer._id.toString(),
+        id: userOffer.offer.id,
         name: userOffer.offer.name,
         image: userOffer.offer.image,
       })),
     };
   }
 
-  async getOfferUserCounts(): Promise<{ _id: ObjectId; count: number }[]> {
-    return this.userOfferRepositoryMongo.aggregate([
-      {
-        $group: {
-          _id: '$offer._id',
-          count: { $sum: 1 },
-        },
-      },
-      {
-        $sort: { count: -1 },
-      },
-    ]).toArray() as unknown as { _id: ObjectId; count: number }[];
-  }
+  async expireUserOffersByOfferIds(offerIds: string[]): Promise<void> {
+    if (!offerIds.length) return;
 
-  async getUserOfferCountByUserUid(userUid: string): Promise<number> {
-    const count = await this.userOfferRepositoryMongo.count({
-      userUid,
-      status: { $in: ['expired', 'completed'] },
-    });
-    return count;
-  }
-
-  async changeStatusToExpiredByGameId(gameIds: number[], partner: string) {
-    await this.userOfferRepositoryMongo.updateMany(
-      {
-        'offer.gameId': { $nin: gameIds },
-        'offer.partner': partner,
-        status: { $ne: 'expired' },
-      },
-      {
-        $set: { status: 'expired' },
-      },
+    await this.userOfferRepository.update(
+      { offerId: In(offerIds) },
+      { status: OfferStatusEnum.Expired },
     );
+  }
+
+  async recalcAndUpdateStatus(userOfferId: string, manager?: EntityManager): Promise<void> {
+    const repo = manager ? manager.getRepository(UserOffer) : this.userOfferRepository;
+    const userOffer = await repo.findOne({
+      where: { id: userOfferId },
+    });
+
+    if (!userOffer) {
+      throw new NotFoundException('UserOffer not found');
+    }
+
+    const allStatuses = userOffer.userTasks.map((ut) => ut.status);
+    const newStatus = calculateStatusForOffer(allStatuses);
+
+    if (userOffer.status !== newStatus) {
+      await repo.save({ ...userOffer, status: newStatus });
+    }
+  }
+
+  async getOfferUserCounts(): Promise<{ offerId: string; count: number }[]> {
+    const raw = await this.userOfferRepository
+      .createQueryBuilder('userOffer')
+      .select('userOffer.offerId', 'offerId')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('userOffer.offerId')
+      .orderBy('count', 'DESC')
+      .getRawMany<{ offerId: string; count: string }>();
+
+    return raw.map(r => ({
+      offerId: r.offerId,
+      count: Number(r.count),
+    }));
+  }
+
+  async getCompletedUserOfferCountByUserUid(userUid: string): Promise<number> {
+    const count = await this.userOfferRepository.count({
+      where: {
+        userUid,
+        status: In(['expired', 'completed']),
+      },
+    });
+
+    return count;
   }
 
   async getUserEarningsOffers(
     userUid: string,
-    status?: string,
+    status?: OfferStatusEnum,
     limit?: number,
     offset?: number,
-  ): Promise<PaginatedResponse<UserOfferInfo>> {
+  ): Promise<PaginatedResponse<UserOfferEarnings>> {
     const where: UserEarningsWhereConditions = { userUid };
     if (status) {
       where.status = status;
@@ -120,14 +176,23 @@ export class UserOfferService {
       where,
       take: limit,
       skip: offset,
+      order: { createdAt: 'DESC' },
+      relations: ['offer'],
     });
 
-    const modifiedUserOffers: UserOfferInfo[] = UserEarnings.map(userOffer => ({
-      id: userOffer.id.toString(),
+    const modifiedUserOffers: UserOfferEarnings[] = UserEarnings.map(userOffer => ({
+      id: userOffer.id,
       status: userOffer.status,
-      tasks: userOffer.tasks,
+      tasks: userOffer.userTasks.map((userTask) => ({
+        id: userTask.id,
+        completionDate: userTask.completionDate,
+        rewardReceived: userTask.rewardReceived,
+        status: userTask.status,
+        price: userTask.task.price,
+        description: userTask.task.description,
+      })),
       offer: {
-        id: userOffer.offer._id.toString(),
+        id: userOffer.offer.id,
         name: userOffer.offer.name,
         type: userOffer.offer.type,
         price: userOffer.offer.price,

@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Entity, Column, PrimaryGeneratedColumn, OneToMany } from 'typeorm';
+import { BalanceTransaction } from '@/modules/balanceTransaction/entities/balanceTransaction.entity';
 import { Cashout } from '@/modules/cashout/entities/cashout.entity';
+import { UserOffer } from '@/modules/userOffer/entities/userOffer.entity';
 
 @Entity('users')
 export class User {
@@ -56,7 +58,14 @@ export class User {
   @Column({ default: 1 })
   tier: number;
 
+  @OneToMany(() => BalanceTransaction, (transaction) => transaction.user)
+  transactions: BalanceTransaction[];
+
   @ApiProperty({ type: () => [Cashout] })
   @OneToMany(() => Cashout, cashout => cashout.user)
   cashouts: Cashout[];
+
+  @OneToMany(() => UserOffer, (userOffer) => userOffer.user)
+  @ApiProperty({ type: () => [UserOffer] })
+  userOffers: UserOffer[];
 }

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { BalanceTransaction } from './entities/balanceTransaction.entity';
+import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from './types/balanceTransaction.type';
 
 @Injectable()
 export class BalanceTransactionService {
@@ -17,30 +18,41 @@ export class BalanceTransactionService {
   async createTransaction(data: {
     userUid: string;
     amount: number;
-    type: 'credit' | 'debit';
-    reason: string;
+    type: BalanceChangeTypeEnum;
+    reason: BalanceChangeReasonEnum;
+    reasonCustom?: string;
     relatedEntityId?: string;
-  }): Promise<BalanceTransaction> {
-    const transaction = this.balanceTransactionRepository.create({
+  },
+  manager?: EntityManager,
+  ): Promise<BalanceTransaction> {
+    const repo = manager ? manager.getRepository(BalanceTransaction) : this.balanceTransactionRepository;
+    const transaction = repo.create({
       ...data,
       createdAt: new Date(),
     });
 
-    return await this.balanceTransactionRepository.save(transaction);
+    return await repo.save(transaction);
   }
 
   async getTotalEarnedByUserUid(userUid: string): Promise<number> {
     const result = await this.balanceTransactionRepository
       .createQueryBuilder('tx')
       .select(`
-      SUM(
-        CASE 
-          WHEN tx.type = 'credit' THEN tx.amount
-          WHEN tx.type = 'debit' THEN -tx.amount
-          ELSE 0
-        END
-      )`, 'total')
+    SUM(
+      CASE
+        WHEN tx.type = :credit THEN tx.amount
+        WHEN tx.type = :debit THEN -tx.amount
+        ELSE 0
+      END
+    )`,
+      'total',
+      )
       .where('tx.userUid = :userUid', { userUid })
+      .andWhere('tx.reason != :reason', { reason: BalanceChangeReasonEnum.Cashout })
+      .setParameters({
+        credit: BalanceChangeTypeEnum.Credit,
+        debit: BalanceChangeTypeEnum.Debit,
+      })
       .getRawOne();
 
     return Number(result?.total) || 0;
@@ -53,15 +65,22 @@ export class BalanceTransactionService {
     const result = await this.balanceTransactionRepository
       .createQueryBuilder('tx')
       .select(`
-      SUM(
-        CASE 
-          WHEN tx.type = 'credit' THEN tx.amount
-          WHEN tx.type = 'debit' THEN -tx.amount
-          ELSE 0
-        END
-      )`, 'total')
+    SUM(
+      CASE
+        WHEN tx.type = :credit THEN tx.amount
+        WHEN tx.type = :debit THEN -tx.amount
+        ELSE 0
+      END
+    )`,
+      'total',
+      )
       .where('tx.userUid = :userUid', { userUid })
+      .andWhere('tx.reason != :reason', { reason: BalanceChangeReasonEnum.Cashout })
       .andWhere('tx.createdAt >= :thirtyDaysAgo', { thirtyDaysAgo })
+      .setParameters({
+        credit: BalanceChangeTypeEnum.Credit,
+        debit: BalanceChangeTypeEnum.Debit,
+      })
       .getRawOne();
 
     return Number(result?.total) || 0;
@@ -71,7 +90,7 @@ export class BalanceTransactionService {
     const lastClaim = await this.balanceTransactionRepository.findOne({
       where: {
         userUid,
-        reason: 'affiliates_claim',
+        reason: BalanceChangeReasonEnum.AffiliatesClaim,
       },
       order: {
         createdAt: 'DESC',
@@ -89,8 +108,8 @@ export class BalanceTransactionService {
       .select('tx.userUid', 'userUid')
       .addSelect('SUM(tx.amount)', 'totalAmount')
       .addSelect('DENSE_RANK() OVER (ORDER BY SUM(tx.amount) DESC)', 'position')
-      .where('tx.type = :type', { type: 'credit' })
-      .andWhere('tx.reason = :reason', { reason: 'affiliates_claim' })
+      .where('tx.type = :type', { type: BalanceChangeTypeEnum.Credit })
+      .andWhere('tx.reason = :reason', { reason: BalanceChangeReasonEnum.AffiliatesClaim })
       .groupBy('tx.userUid')
       .orderBy('position', 'ASC')
       .limit(20)
@@ -107,14 +126,17 @@ export class BalanceTransactionService {
     const result = await this.balanceTransactionRepository
       .createQueryBuilder('tx')
       .select(
-        `SUM(CASE
-        WHEN tx.type = 'credit' THEN tx.amount
-        ELSE -tx.amount
-      END)`,
+        `SUM(
+        CASE
+          WHEN tx.type = :credit THEN tx.amount
+          ELSE -tx.amount
+        END
+      )`,
         'total',
       )
       .where('tx.userUid = :userUid', { userUid })
-      .andWhere('tx.reason = :reason', { reason: 'affiliates_claim' })
+      .andWhere('tx.reason = :reason', { reason: BalanceChangeReasonEnum.AffiliatesClaim })
+      .setParameter('credit', BalanceChangeTypeEnum.Credit)
       .getRawOne();
 
     return Number(result?.total) || 0;
@@ -132,11 +154,10 @@ export class BalanceTransactionService {
     const result = await this.balanceTransactionRepository
       .createQueryBuilder('tx')
       .select('SUM(tx.amount)', 'total')
-      .where('tx.type = :type', { type: 'credit' })
+      .where('tx.type = :type', { type: BalanceChangeTypeEnum.Credit })
       .andWhere('tx.createdAt >= :start', { start: yesterdayStart })
       .andWhere('tx.createdAt <= :end', { end: yesterdayEnd })
       .getRawOne();
-    console.log(result);
     return Number(result?.total) || 0;
   }
 
@@ -144,7 +165,7 @@ export class BalanceTransactionService {
     const result = await this.balanceTransactionRepository
       .createQueryBuilder('tx')
       .select('SUM(tx.amount)', 'total')
-      .where('tx.type = :type', { type: 'credit' })
+      .where('tx.type = :type', { type: BalanceChangeTypeEnum.Credit })
       .getRawOne();
 
     return Number(result?.total) || 0;

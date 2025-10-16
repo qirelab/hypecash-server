@@ -11,6 +11,9 @@ import { Offer } from '@/modules/offer/entities/offer.entity';
 import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 import { RequestsLogs } from '@/modules/requestsLogs/entities/requestsLogs.entity';
 import { Review } from '@/modules/review/entities/review.entity';
+import { Task } from '@/modules/task/entities/task.entity';
+import { UserTask } from '@/modules/userTask/entities/usertask.entity';
+import { OfferCallbackTransaction } from '@/modules/offerCallbackTransaction/entities/offerCallbackTransaction.entity';
 
 @Module({
   imports: [
@@ -20,35 +23,21 @@ import { Review } from '@/modules/review/entities/review.entity';
     TypeOrmModule.forRootAsync({
       name: 'postgres',
       imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        url: configService.get<string>('DATABASE_URL'),
-        ssl: {
-          rejectUnauthorized: false,
-        },
-        synchronize: true,
-        entities: [User, RequestsLogs, Referral, Review, BalanceTransaction, Cashout],
-      }),
-      inject: [ConfigService],
-    }),
-
-    // MongoDB connection
-    TypeOrmModule.forRootAsync({
-      name: 'mongo',
-      imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        type: 'mongodb',
-        url: configService.get<string>('MONGODB_URL'),
-        database: configService.get<string>('MONGODB_DB'),
-        useUnifiedTopology: true,
-        useNewUrlParser: true,
-        synchronize: false,
-        entities: [
-          UserOffer,
-          ReferralEarning,
-          Offer,
-        ],
-      }),
+      useFactory: (configService: ConfigService) => {
+        const isProd = configService.get('NODE_ENV') === 'production';
+        return {
+          type: 'postgres',
+          url: configService.get<string>('DATABASE_URL'),
+          ssl: { rejectUnauthorized: false },
+          synchronize: !isProd,
+          autoLoadEntities: true,
+          entities: [
+            User, RequestsLogs, Referral, Review,
+            BalanceTransaction, Offer, Task, Cashout, UserOffer,
+            UserTask, ReferralEarning, OfferCallbackTransaction,
+          ],
+        };
+      },
       inject: [ConfigService],
     }),
   ],

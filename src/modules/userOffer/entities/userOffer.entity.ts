@@ -1,25 +1,35 @@
-import { Entity, Column, ObjectIdColumn, ObjectId } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, JoinColumn, OneToMany, Unique } from 'typeorm';
 import { Offer } from '@/modules/offer/entities/offer.entity';
-import { TransactionTask } from '@/modules/transactionTask/entities/transactionTask.entity';
 import { UserTask } from '@/modules/userTask/entities/usertask.entity';
+import { User } from '@/modules/user/entities/user.entity';
+import { OfferStatusEnum } from '../types/userOffer.type';
 
-@Entity('userOffers')
+@Entity('user_offers')
+@Unique(['userUid', 'offerId'])
 export class UserOffer {
-  @ObjectIdColumn()
-  id: ObjectId;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
   @Column()
   userUid: string;
 
-  @Column({ default: 'not-started' })
-  status: string;
-
   @Column()
+  offerId: string;
+
+  @Column({ default: OfferStatusEnum.InProgress })
+  status: OfferStatusEnum;
+
+  @ManyToOne(() => Offer, (offer) => offer.userOffers, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'offerId' })
   offer: Offer;
 
-  @Column()
-  tasks: UserTask[];
+  @ManyToOne(() => User, (user) => user.userOffers, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'userUid', referencedColumnName: 'uid' })
+  user: User;
 
-  @Column()
-  transactions: TransactionTask[];
+  @OneToMany(() => UserTask, (userTask) => userTask.userOffer, { eager: true })
+  userTasks: UserTask[];
+
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  createdAt: Date;
 }

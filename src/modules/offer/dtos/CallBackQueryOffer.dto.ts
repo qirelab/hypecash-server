@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsString, IsNumber, IsOptional, Min, IsInt } from 'class-validator';
+import { IsString, IsNumber, IsOptional, Min } from 'class-validator';
 
 export class CallBackQueryOffer {
   @IsString()
@@ -19,9 +19,8 @@ export class CallBackQueryOffer {
   @IsString()
   offerName: string;
 
-  @Transform(({ value }) => parseInt(value, 10))
-  @IsInt()
-  offerId: number;
+  @IsString()
+  offerId: string;
 
   @IsString()
   offerState: string;
