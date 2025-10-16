@@ -21,19 +21,21 @@ import { OfferCallbackTransaction } from '@/modules/offerCallbackTransaction/ent
     TypeOrmModule.forRootAsync({
       name: 'postgres',
       imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        url: configService.get<string>('DATABASE_URL'),
-        ssl: {
-          rejectUnauthorized: false,
-        },
-        synchronize: true,
-        entities: [
-          User, RequestsLogs, Referral, Review,
-          BalanceTransaction, Offer, Task, Cashout, UserOffer,
-          UserTask, ReferralEarning, OfferCallbackTransaction,
-        ],
-      }),
+      useFactory: (configService: ConfigService) => {
+        const isProd = configService.get('NODE_ENV') === 'production';
+        return {
+          type: 'postgres',
+          url: configService.get<string>('DATABASE_URL'),
+          ssl: { rejectUnauthorized: false },
+          synchronize: !isProd,
+          autoLoadEntities: true,
+          entities: [
+            User, RequestsLogs, Referral, Review,
+            BalanceTransaction, Offer, Task, Cashout, UserOffer,
+            UserTask, ReferralEarning, OfferCallbackTransaction,
+          ],
+        };
+      },
       inject: [ConfigService],
     }),
   ],
