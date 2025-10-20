@@ -333,7 +333,6 @@ export class OfferService {
     }
     try {
       this.isFetchingNotik = true;
-
       const baseUrl =
         `${process.env.NOTIK_URL}?api_key=${process.env.NOTIK_API_KEY}
         &pub_id=${process.env.NOTIK_PUB_ID}
@@ -366,8 +365,6 @@ export class OfferService {
           image_url,
           click_url,
           country_code = [],
-          devices = [],
-          platforms = [],
           os = [],
           description1 = '',
           description2 = '',
@@ -376,7 +373,7 @@ export class OfferService {
           events = [],
           categories = [],
         }) => {
-          const allTargets = [...os, ...platforms, ...devices].map((v) => String(v).toLowerCase());
+          const allTargets = [...os].map((v) => String(v).toLowerCase());
           const hasAll = allTargets.includes('all');
           const isOther = Array.isArray(categories) &&
             categories.some(cat => String(cat).toLowerCase() === 'cpc');
@@ -404,7 +401,10 @@ export class OfferService {
             tasks: events.map(({ id, name, payout }, index) => ({
               taskId: String(id),
               price: Number((payout * 1000).toFixed(2)),
-              description: String(name),
+              description: String(name)
+                .replace(/^[A-Za-zА-Яа-я]{2}_/, '')
+                .replace(/_/g, ' ')
+                .trim(),
               position: index,
             })),
           };
