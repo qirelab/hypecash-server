@@ -12,6 +12,7 @@ import { OfferCallbackTransactionModule } from '../offerCallbackTransaction/offe
 import { OfferService } from './offer.service';
 import { OfferController } from './offer.controller';
 import { Offer } from './entities/offer.entity';
+import { NotikIdsGuard } from './guards/notik-ids.guard';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Offer], 'postgres'),
@@ -19,7 +20,7 @@ import { Offer } from './entities/offer.entity';
     TaskModule, UserOfferModule, NotificationModule, UserTaskModule,
     BalanceTransactionModule, ReferralEarningModule, OfferCallbackTransactionModule],
   controllers: [OfferController],
-  providers: [OfferService],
+  providers: [OfferService, NotikIdsGuard],
   exports: [OfferService],
 })
 export class OfferModule { }

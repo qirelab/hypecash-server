@@ -21,6 +21,9 @@ import { OfferService } from './offer.service';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferWithTasks } from './types/offer.type';
 import { CallBackQueryOffer } from './dtos/CallBackQueryOffer.dto';
+import { NotikCallbackQuery } from './dtos/NotikCallBackQueryOffer.dto';
+// import { CallBackGuard } from './guards/firebase-auth.guard';
+import { NotikIdsGuard } from './guards/notik-ids.guard';
 import { CallBackGuard } from './guards/firebase-auth.guard';
 
 @Controller('offers')
@@ -137,6 +140,85 @@ export class OfferController {
     }
   }
 
+  @Get('/notik')
+  @UseGuards(NotikIdsGuard)
+  @UsePipes(new ValidationPipe({ transform: true }))
+  @ApiOperation({ summary: 'Handle Notik postback (used by external system)' })
+  @ApiQuery({ name: 'user_id', required: true })
+  @ApiQuery({ name: 'txn_id', required: true })
+  @ApiQuery({ name: 'amount', required: true, type: Number })
+  @ApiQuery({ name: 'offer_id', required: true })
+  @ApiQuery({ name: 'event_id', required: true })
+  @ApiQuery({ name: 'pub_id', required: true })
+  @ApiQuery({ name: 'app_id', required: true })
+  @ApiResponse({ status: 200, description: 'Postback processed successfully' })
+  async handleNotikCallback(@Query() query: NotikCallbackQuery) {
+    const {
+      user_id,
+      txn_id,
+      amount,
+      offer_id,
+      event_id,
+    } = query;
+    const transaction = await this.offerCallbackTransactionService.findByTranIdAndPartner(txn_id, 'Notik');
+    if (transaction) {
+      throw new ConflictException('Transaction already exists');
+    }
+    try {
+      const userOffer = await this.userOfferService.findByUserUidAndGameIdAndPartner(user_id, offer_id, 'Notik');
+      if (!userOffer) {
+        throw new BadRequestException('User or user offer not found');
+      }
+      const targetUserTask = userOffer.userTasks.find(
+        (userTask) => userTask.task.taskId === event_id,
+      );
+      if (!targetUserTask) {
+        throw new NotFoundException('Task not found in user offer');
+      }
+      await this.dataSource.manager.transaction(async (manager) => {
+        const isBalanceChanged = await this.offerService.updateBalanceOnTaskStatusChange(
+          user_id, targetUserTask.id,
+          UserTaskStatusEnum.Completed,
+          targetUserTask.status,
+          targetUserTask.task.price,
+          amount,
+          manager);
+
+        await this.userTaskService.updateStatusAndReward(
+          targetUserTask.id,
+          UserTaskStatusEnum.Completed,
+          isBalanceChanged ? isBalanceChanged : targetUserTask.rewardReceived,
+          manager,
+        );
+        await this.userOfferService.recalcAndUpdateStatus(userOffer.id, manager);
+        await this.offerCallbackTransactionService.log({
+          tranId: txn_id,
+          userUid: user_id,
+          gameId: offer_id,
+          taskId: event_id,
+          taskState: UserTaskStatusEnum.Completed,
+          reward: amount,
+          status: OfferCallbackStatusEnum.SUCCESS,
+          partner: 'Notik',
+        });
+      });
+      this.notificationGateway.sendUpdateOffer(user_id, offer_id);
+      return { status: 'ok' };
+    } catch (error) {
+      await this.offerCallbackTransactionService.log({
+        tranId: txn_id,
+        userUid: user_id,
+        gameId: offer_id,
+        taskId: event_id,
+        taskState: UserTaskStatusEnum.Completed,
+        reward: amount,
+        status: OfferCallbackStatusEnum.FAIL,
+        partner: 'Notik',
+        errorMessage: error.message || 'Unknown error',
+      });
+      throw error;
+    }
+  }
 
   @Get('/:offerId/redirect/users/:userUid')
   @ApiParam({ name: 'offerId', type: 'string' })
