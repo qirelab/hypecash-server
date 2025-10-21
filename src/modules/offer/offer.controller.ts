@@ -23,7 +23,7 @@ import { OfferWithTasks } from './types/offer.type';
 import { CallBackQueryOffer } from './dtos/CallBackQueryOffer.dto';
 import { NotikCallbackQuery } from './dtos/NotikCallBackQueryOffer.dto';
 // import { CallBackGuard } from './guards/firebase-auth.guard';
-import { NotikIdsGuard } from './guards/notik-ids.guard';
+// import { NotikIdsGuard } from './guards/notik-ids.guard';
 import { CallBackGuard } from './guards/firebase-auth.guard';
 
 @Controller('offers')
