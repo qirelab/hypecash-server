@@ -29,9 +29,6 @@ export class NotikCallbackQuery {
   @IsString()
   txn_id: string;
 
-  @IsString()
-  hash: string;
-
   @IsOptional()
   @IsString()
   conversion_ip?: string;

@@ -141,7 +141,7 @@ export class OfferController {
   }
 
   @Get('/notik')
-  @UseGuards(NotikIdsGuard)
+  // @UseGuards(NotikIdsGuard)
   @UsePipes(new ValidationPipe({ transform: true }))
   @ApiOperation({ summary: 'Handle Notik postback (used by external system)' })
   @ApiQuery({ name: 'user_id', required: true })
@@ -202,7 +202,7 @@ export class OfferController {
           partner: 'Notik',
         });
       });
-      this.notificationGateway.sendUpdateOffer(user_id, offer_id);
+      this.notificationGateway.sendUpdateOffer(userOffer.userUid, userOffer.offerId);
       return { status: 'ok' };
     } catch (error) {
       await this.offerCallbackTransactionService.log({
