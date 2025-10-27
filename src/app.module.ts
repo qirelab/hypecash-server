@@ -21,6 +21,7 @@ import { ReviewModule } from './modules/review/review.module';
 import { NotificationModule } from './notification/notification.module';
 import { AffiliatesModule } from './modules/affiliates/affiliates.module';
 import { TestModule } from './modules/test/test.module';
+import { RewardsModule } from './modules/rewards/rewards.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { TestModule } from './modules/test/test.module';
     SteamModule,
     OfferModule,
     TaskModule,
+    RewardsModule,
     RequestsLogsModule,
     EarningModule,
     CashoutModule,

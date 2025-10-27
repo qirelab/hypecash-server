@@ -2,6 +2,7 @@ export enum BalanceChangeReasonEnum {
   TaskCompleted = 'task_completed',
   TaskReconciled = 'task_reconciled',
   AffiliatesClaim = 'affiliates_claim',
+  RewardsClaim = 'rewards_claim',
   Cashout = 'cashout',
   Other = 'other',
 }

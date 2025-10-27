@@ -11,6 +11,7 @@ import { TaskService } from '../task/task.service';
 import { UserTaskStatusEnum } from '../userTask/type/userTask.type';
 import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
 import { OfferStatusEnum } from '../userOffer/types/userOffer.type';
+import { SevenDaysStreakService } from '../sevenDaysStreak/sevenDaysStreak.service';
 import { Offer } from './entities/offer.entity';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferMainInfo } from './types/offer.type';
@@ -26,6 +27,7 @@ export class OfferService {
     private readonly userService: UserService,
     private readonly referralEarningService: ReferralEarningService,
     private readonly taskService: TaskService,
+    private readonly sevenDaysStreakService: SevenDaysStreakService,
     @InjectDataSource('postgres')
     private dataSource: DataSource,
   ) { }
@@ -84,16 +86,26 @@ export class OfferService {
         manager,
       );
 
-      await this.referralEarningService.findReferrerAndCreateReferralEarning({
-        referredUserUid: userUid,
-        amount,
-        type,
-        reason,
-        relatedEntityId,
-        reasonCustom,
-      },
-      manager,
-      );
+      try {
+        await this.referralEarningService.findReferrerAndCreateReferralEarning({
+          referredUserUid: userUid,
+          amount,
+          type,
+          reason,
+          relatedEntityId,
+          reasonCustom,
+        },
+        manager,
+        );
+      } catch (err) {
+        console.error(`Failed to create referral Earning for user ${userUid}:`, err?.message ?? err);
+      }
+
+      try {
+        await this.sevenDaysStreakService.checkAndMarkCompleted(userUid, manager);
+      } catch (err) {
+        console.error(`Failed to update streak for user ${userUid}:`, err?.message ?? err);
+      }
     };
 
     if (manager) {

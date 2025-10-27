@@ -170,4 +170,49 @@ export class BalanceTransactionService {
 
     return Number(result?.total) || 0;
   }
+
+  async getTotalEarnedByUserUidBetweenDates({
+    userUid, startDate, endDate, reasons, manager,
+  }: {
+    userUid: string,
+    startDate: Date,
+    endDate?: Date,
+    reasons?: BalanceChangeReasonEnum[],
+    manager?: EntityManager,
+  }): Promise<number> {
+    const balanceTransactionRepo = manager ?
+      manager.getRepository(BalanceTransaction) :
+      this.balanceTransactionRepository;
+
+    const end = endDate ?? new Date();
+
+    const qb = balanceTransactionRepo
+      .createQueryBuilder('tx')
+      .select(`
+      SUM(
+        CASE
+          WHEN tx.type = :credit THEN tx.amount
+          WHEN tx.type = :debit THEN -tx.amount
+          ELSE 0
+        END
+      )`,
+      'total',
+      )
+      .where('tx.userUid = :userUid', { userUid })
+      .andWhere('tx.createdAt >= :startDate', { startDate })
+      .andWhere('tx.createdAt <= :endDate', { endDate: end })
+      .setParameters({
+        credit: BalanceChangeTypeEnum.Credit,
+        debit: BalanceChangeTypeEnum.Debit,
+      });
+
+    if (reasons && reasons.length > 0) {
+      qb.andWhere('tx.reason IN (:...reasons)', { reasons });
+    } else {
+      qb.andWhere('tx.reason != :cashout', { cashout: BalanceChangeReasonEnum.Cashout });
+    }
+
+    const result = await qb.getRawOne();
+    return Number(result?.total) || 0;
+  }
 }

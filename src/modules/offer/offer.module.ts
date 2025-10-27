@@ -9,6 +9,7 @@ import { BalanceTransactionModule } from '../balanceTransaction/balanceTransacti
 import { ReferralEarningModule } from '../referralEarning/referralEarning.module';
 import { UserTaskModule } from '../userTask/userTask.module';
 import { OfferCallbackTransactionModule } from '../offerCallbackTransaction/offerCallbackTransaction.module';
+import { SevenDaysStreakModule } from '../sevenDaysStreak/sevenDaysStreak.module';
 import { OfferService } from './offer.service';
 import { OfferController } from './offer.controller';
 import { Offer } from './entities/offer.entity';
@@ -17,7 +18,7 @@ import { NotikIdsGuard } from './guards/notik-ids.guard';
 @Module({
   imports: [TypeOrmModule.forFeature([Offer], 'postgres'),
     forwardRef(() => UserModule), ScheduleModule.forRoot(),
-    TaskModule, UserOfferModule, NotificationModule, UserTaskModule,
+    TaskModule, UserOfferModule, NotificationModule, UserTaskModule, SevenDaysStreakModule,
     BalanceTransactionModule, ReferralEarningModule, OfferCallbackTransactionModule],
   controllers: [OfferController],
   providers: [OfferService, NotikIdsGuard],
