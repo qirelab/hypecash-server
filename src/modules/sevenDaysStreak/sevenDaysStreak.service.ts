@@ -101,7 +101,7 @@ export class SevenDaysStreakService {
 
       if (progress.lastCompletedAt && progress.lastCompletedAt < startDay && progress.lastCheckedAt < startDay) {
         if (progress.day !== 7) progress.day += 1;
-        else progress.day = 1;
+        else progress = await this.resetProgress(userUid, manager);
       }
 
       const earnedToday = await this.balanceTransactionService.getTotalEarnedByUserUidBetweenDates({
@@ -162,4 +162,65 @@ export class SevenDaysStreakService {
       return 0;
     });
   }
+
+  // only for test, must be deleted
+  async forceNextDay(userUid: string): Promise<SevenDaysStreak> {
+    const streakRepo = this.streakRepository;
+    const progress = await streakRepo.findOne({ where: { userUid } });
+    if (!progress) throw new NotFoundException('Progress not found');
+
+    const now = new Date();
+    const startYesterday = this.startOfYesterday(now);
+    const startDay = this.startOfDay(now);
+    const startYesterdayPlus1h = new Date(startYesterday.getTime() + 60 * 60 * 1000);
+    const reward = sevenDaysRewardsMap[progress.day];
+
+    if (!progress.lastCompletedAt || progress.lastCompletedAt < startDay) {
+      if (!reward.isGift) {
+        progress.balance += reward.reward;
+      } else {
+        progress.balance += Math.floor(Math.random() * reward.reward);
+      }
+    }
+    progress.lastCompletedAt = startYesterdayPlus1h;
+
+    await this.balanceTransactionService.deleteTodaysEarnings(userUid);
+    progress.lastCheckedAt = startYesterdayPlus1h;
+
+    return streakRepo.save(progress);
+  }
+  //////////////////////////
+  // only for test, must be deleted
+  async complete(userUid: string): Promise<SevenDaysStreak> {
+    const streakRepo = this.streakRepository;
+    const progress = await streakRepo.findOne({ where: { userUid } });
+    if (!progress) throw new NotFoundException('Progress not found');
+
+    const now = new Date();
+    const startDay = this.startOfDay(now);
+    const reward = sevenDaysRewardsMap[progress.day];
+
+    if (progress.lastCompletedAt && progress.lastCompletedAt > startDay) {
+      throw new BadRequestException('Already completed');
+    }
+
+    if (!reward.isGift) {
+      progress.balance += reward.reward;
+    } else {
+      progress.balance += Math.floor(Math.random() * reward.reward);
+    }
+
+    progress.lastCompletedAt = now;
+    progress.lastCheckedAt = now;
+
+    return streakRepo.save(progress);
+  }
+  //////////////////////
+  // only for test, must be deleted
+  async testReset(userUid: string): Promise<SevenDaysStreak> {
+    const progress = await this.resetProgress(userUid);
+    await this.balanceTransactionService.deleteTodaysEarnings(userUid);
+    return progress;
+  }
+  ////////////////////////////
 }

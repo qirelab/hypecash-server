@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
 import { SevenDaysStreakService } from '../sevenDaysStreak/sevenDaysStreak.service';
 import { ClaimSevenDaysStreakDto, SevenDaysStreakProgressResponce } from './types/rewards.type';
@@ -31,5 +31,28 @@ export class RewardsController {
     return {
       claimedAmount,
     };
+  }
+
+  @Get('/seven-days-streak/test')
+  @UseGuards(FirebaseAuthGuard)
+  async testSevenDaysStreakAction(
+    @Req() req: ReqWithUser,
+    @Query('action') action: 'reset' | 'next' | 'complete',
+  ) {
+    const { uid } = req.user;
+
+    switch (action) {
+      case 'reset':
+        return this.sevenDaysStreakService.testReset(uid);
+
+      case 'next':
+        return this.sevenDaysStreakService.forceNextDay(uid);
+
+      case 'complete':
+        return this.sevenDaysStreakService.complete(uid);
+
+      default:
+        throw new BadRequestException(`Unknown action "${action}"`);
+    }
   }
 }

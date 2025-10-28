@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, MoreThanOrEqual, Repository } from 'typeorm';
 import { BalanceTransaction } from './entities/balanceTransaction.entity';
 import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from './types/balanceTransaction.type';
 
@@ -215,4 +215,22 @@ export class BalanceTransactionService {
     const result = await qb.getRawOne();
     return Number(result?.total) || 0;
   }
+
+  // only for test, must be deleted
+  async deleteTodaysEarnings(userUid: string, manager?: EntityManager): Promise<number> {
+    const repo = manager
+      ? manager.getRepository(BalanceTransaction)
+      : this.balanceTransactionRepository;
+
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const result = await repo.delete({
+      userUid,
+      createdAt: MoreThanOrEqual(startOfToday),
+    });
+
+    return result.affected ?? 0;
+  }
+  //////////////////////////////////////////
 }
