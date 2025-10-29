@@ -5,8 +5,9 @@ import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 import { UserModule } from '@/modules/user/user.module';
 import { NotificationModule } from '@/notification/notification.module';
 import { BalanceTransactionModule } from '@/modules/balanceTransaction/balanceTransaction.module';
+import { UserOfferModule } from '../userOffer/userOffer.module';
+import { ReferralModule } from '../referral/referral.module';
 import { EarningController } from './earning.controller';
-
 @Module({
   imports: [
     TypeOrmModule.forFeature([Cashout], 'postgres'),
@@ -14,9 +15,11 @@ import { EarningController } from './earning.controller';
     forwardRef(() => CashoutModule),
     NotificationModule,
     BalanceTransactionModule,
+    UserOfferModule,
+    ReferralModule,
   ],
   providers: [],
   controllers: [EarningController],
   exports: [],
 })
-export class EarningModule { }
+export class EarningModule {}

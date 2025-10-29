@@ -9,21 +9,22 @@ export class BalanceTransactionService {
   constructor(
     @InjectRepository(BalanceTransaction, 'postgres')
     private readonly balanceTransactionRepository: Repository<BalanceTransaction>,
-  ) { }
+  ) {}
 
   async findTransactionByUserUid(userUid: string): Promise<BalanceTransaction | null> {
     return await this.balanceTransactionRepository.findOne({ where: { userUid } });
   }
 
-  async createTransaction(data: {
-    userUid: string;
-    amount: number;
-    type: BalanceChangeTypeEnum;
-    reason: BalanceChangeReasonEnum;
-    reasonCustom?: string;
-    relatedEntityId?: string;
-  },
-  manager?: EntityManager,
+  async createTransaction(
+    data: {
+      userUid: string;
+      amount: number;
+      type: BalanceChangeTypeEnum;
+      reason: BalanceChangeReasonEnum;
+      reasonCustom?: string;
+      relatedEntityId?: string;
+    },
+    manager?: EntityManager,
   ): Promise<BalanceTransaction> {
     const repo = manager ? manager.getRepository(BalanceTransaction) : this.balanceTransactionRepository;
     const transaction = repo.create({
@@ -37,15 +38,15 @@ export class BalanceTransactionService {
   async getTotalEarnedByUserUid(userUid: string): Promise<number> {
     const result = await this.balanceTransactionRepository
       .createQueryBuilder('tx')
-      .select(`
-    SUM(
-      CASE
-        WHEN tx.type = :credit THEN tx.amount
-        WHEN tx.type = :debit THEN -tx.amount
-        ELSE 0
-      END
-    )`,
-      'total',
+      .select(
+        `SUM(
+          CASE
+            WHEN tx.type = :credit THEN tx.amount
+            WHEN tx.type = :debit THEN -tx.amount
+            ELSE 0
+          END
+        )`,
+        'total',
       )
       .where('tx.userUid = :userUid', { userUid })
       .andWhere('tx.reason != :reason', { reason: BalanceChangeReasonEnum.Cashout })
@@ -64,15 +65,15 @@ export class BalanceTransactionService {
 
     const result = await this.balanceTransactionRepository
       .createQueryBuilder('tx')
-      .select(`
-    SUM(
-      CASE
-        WHEN tx.type = :credit THEN tx.amount
-        WHEN tx.type = :debit THEN -tx.amount
-        ELSE 0
-      END
-    )`,
-      'total',
+      .select(
+        `SUM(
+          CASE
+            WHEN tx.type = :credit THEN tx.amount
+            WHEN tx.type = :debit THEN -tx.amount
+            ELSE 0
+          END
+        )`,
+        'total',
       )
       .where('tx.userUid = :userUid', { userUid })
       .andWhere('tx.reason != :reason', { reason: BalanceChangeReasonEnum.Cashout })
@@ -100,9 +101,7 @@ export class BalanceTransactionService {
     return lastClaim?.createdAt || null;
   }
 
-  async getTotalAffiliateClaimsByUserWithLimit(): Promise<
-    { userUid: string; totalAmount: number; position: number }[]
-    > {
+  async getTotalAffiliateClaimsByUserWithLimit(): Promise<{ userUid: string; totalAmount: number; position: number }[]> {
     const raw = await this.balanceTransactionRepository
       .createQueryBuilder('tx')
       .select('tx.userUid', 'userUid')
@@ -115,7 +114,7 @@ export class BalanceTransactionService {
       .limit(20)
       .getRawMany();
 
-    return raw.map(r => ({
+    return raw.map((r) => ({
       userUid: r.userUid,
       totalAmount: Number(r.totalAmount),
       position: Number(r.position),
@@ -171,32 +170,87 @@ export class BalanceTransactionService {
     return Number(result?.total) || 0;
   }
 
+  async getTotalEarningsFromTasksCompleted(limit: number, offset: number) {
+    const baseQuery = this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .leftJoin('tx.user', 'user')
+      .where('tx.type = :type', { type: 'credit' })
+      .andWhere('tx.reason = :reason', { reason: BalanceChangeReasonEnum.TaskCompleted })
+      .groupBy('tx.userUid')
+      .addGroupBy('user.id');
+
+    const totalUsersResult = await this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select('COUNT(DISTINCT tx.userUid)', 'count')
+      .where('tx.type = :type', { type: 'credit' })
+      .andWhere('tx.reason = :reason', { reason: BalanceChangeReasonEnum.TaskCompleted })
+      .getRawOne();
+
+    const totalUsers = Number(totalUsersResult.count);
+
+    const results = await baseQuery
+      .select([
+        'user.id AS user_id',
+        'user.uid AS user_uid',
+        'user.name AS user_name',
+        'user.email AS user_email',
+        'user.avatarUrl AS user_avatarUrl',
+        'SUM(tx.amount) AS total',
+      ])
+      .orderBy('total', 'DESC')
+      .offset(offset)
+      .limit(limit)
+      .getRawMany();
+
+    const totalEarnings = results.map((result) => ({
+      user: {
+        id: result.user_id,
+        uid: result.user_uid,
+        name: result.user_name,
+        email: result.user_email,
+        avatarUrl: result.user_avatarurl,
+      },
+      totalEarnings: Number(result.total),
+    }));
+
+    return {
+      meta: {
+        totalUsers: Number(totalUsers),
+        offset,
+        limit,
+      },
+      data: totalEarnings,
+    };
+  }
+
   async getTotalEarnedByUserUidBetweenDates({
-    userUid, startDate, endDate, reasons, manager,
+    userUid,
+    startDate,
+    endDate,
+    reasons,
+    manager,
   }: {
-    userUid: string,
-    startDate: Date,
-    endDate?: Date,
-    reasons?: BalanceChangeReasonEnum[],
-    manager?: EntityManager,
+    userUid: string;
+    startDate: Date;
+    endDate?: Date;
+    reasons?: BalanceChangeReasonEnum[];
+    manager?: EntityManager;
   }): Promise<number> {
-    const balanceTransactionRepo = manager ?
-      manager.getRepository(BalanceTransaction) :
-      this.balanceTransactionRepository;
+    const balanceTransactionRepo = manager ? manager.getRepository(BalanceTransaction) : this.balanceTransactionRepository;
 
     const end = endDate ?? new Date();
 
     const qb = balanceTransactionRepo
       .createQueryBuilder('tx')
-      .select(`
-      SUM(
-        CASE
-          WHEN tx.type = :credit THEN tx.amount
-          WHEN tx.type = :debit THEN -tx.amount
-          ELSE 0
-        END
-      )`,
-      'total',
+      .select(
+        `SUM(
+          CASE
+            WHEN tx.type = :credit THEN tx.amount
+            WHEN tx.type = :debit THEN -tx.amount
+            ELSE 0
+          END
+        )`,
+        'total',
       )
       .where('tx.userUid = :userUid', { userUid })
       .andWhere('tx.createdAt >= :startDate', { startDate })
@@ -218,9 +272,7 @@ export class BalanceTransactionService {
 
   // only for test, must be deleted
   async deleteTodaysEarnings(userUid: string, manager?: EntityManager): Promise<number> {
-    const repo = manager
-      ? manager.getRepository(BalanceTransaction)
-      : this.balanceTransactionRepository;
+    const repo = manager ? manager.getRepository(BalanceTransaction) : this.balanceTransactionRepository;
 
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
