@@ -36,4 +36,29 @@ export class EmailService {
       },
     });
   }
+
+  async sendGiftCardEmail(
+    email: string,
+    brandName: string,
+    amount: number,
+    cardNumber?: string,
+    pin?: string,
+    username?: string,
+  ) {
+    await this.mailerService.sendMail({
+      subject: `Your ${brandName} Gift Card - HypeCash`,
+      to: email,
+      template: './gift-card',
+      context: {
+        username: username || email,
+        brandName,
+        amount,
+        cardNumber,
+        pin,
+        logoUrl: `${this.domain}/public/logo.png`,
+        starsUrl: `${this.domain}/public/stars.png`,
+        trustpilotUrl: `${this.domain}/public/trustpilot.png`,
+      },
+    });
+  }
 }

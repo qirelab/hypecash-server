@@ -10,6 +10,7 @@ import { UserOfferService } from '../userOffer/userOffer.service';
 import { ReferralEarningService } from '../referralEarning/referralEarning.service';
 import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
 import { OfferStatusEnum } from '../userOffer/types/userOffer.type';
+import { ReloadlyService } from '../gift-card/providers/reloadly.service';
 
 @Controller('test')
 export class TestController {
@@ -29,6 +30,7 @@ export class TestController {
     private readonly cashoutService: CashoutService,
     private readonly userOfferService: UserOfferService,
     private readonly referralEarningService: ReferralEarningService,
+    private readonly reloadlyService: ReloadlyService,
   ) { }
 
   private referrerUid = 'user_referrer_001';
@@ -252,6 +254,26 @@ export class TestController {
   @Post('offer/fetch-from-bitlabs')
   async fetchAndSaveOffersFromBitlabsAPI() {
     return await this.offerService.fetchAndSaveOffersFromBitlabsAPI();
+  }
+
+  @Post('reloadly/get-access-token')
+  async testGetAccessToken() {
+    return await this.reloadlyService.getAccessToken();
+  }
+
+  @Post('reloadly/find-brand-by-name')
+  async testFindBrandByName() {
+    return await this.reloadlyService.findBrandByName('Amazon', 'US');
+  }
+
+  @Post('reloadly/pick-best-product')
+  async testPickBestProduct() {
+    return await this.reloadlyService.pickBestProduct(await this.reloadlyService.findBrandByName('Amazon', 'US'), 'USD', 10);
+  }
+
+  @Post('reloadly/order-gift-card')
+  async testOrderGiftCard() {
+    return await this.reloadlyService.orderGiftCardViaProductsEndpoint(5, this.uid, 10, 'test@example.com', 'Test Sender');
   }
 
   // @Post('calculate-popularity')

@@ -9,6 +9,10 @@ import { UserService } from '@/modules/user/user.service';
 import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
+import { ReloadlyService } from '../gift-card/providers/reloadly.service';
+import { GiftCardService } from '../gift-card/gift-card.service';
+import { EmailService } from '../email/email.service';
+import { GiftCard } from '../gift-card/entities/gift-card.entity';
 import { Cashout } from './entities/cashout.entity';
 import { CashoutWithUser } from './types/cashout.type';
 import { PayPalCreatePayoutResponse } from './dtos/cashout.dto';
@@ -22,6 +26,9 @@ export class CashoutService {
     private readonly userService: UserService,
     private readonly notificationsGateway: NotificationsGateway,
     private readonly balanceTransactionService: BalanceTransactionService,
+    private readonly reloadlyService: ReloadlyService,
+    private readonly giftCardService: GiftCardService,
+    private readonly emailService: EmailService,
   ) {
     paypal.configure({
       mode: 'sandbox',
@@ -69,8 +76,9 @@ export class CashoutService {
     });
   }
 
-  async findAllWithFilters(filters: Partial<Cashout>): Promise<Cashout> {
-    return await this.cashoutRepository.findOne({
+  async findAllWithFilters(filters: Partial<Cashout>, manager?: EntityManager): Promise<Cashout> {
+    const repo = manager ? manager.getRepository(Cashout) : this.cashoutRepository;
+    return await repo.findOne({
       where: filters,
       relations: ['user'],
     });
@@ -243,5 +251,109 @@ export class CashoutService {
       console.error('Webhook verification failed:', error?.response?.data || error);
       return false;
     }
+  }
+
+  async purchaseGiftCard(
+    brandName: string,
+    amount: number,
+    uid: string,
+    countryCode?: string,
+    manager?: EntityManager,
+  ): Promise<{cashout: Cashout, transactionId: string}> {
+    await this.userService.checkBalance(uid, amount, manager);
+
+    const products = await this.reloadlyService.findBrandByName(brandName, countryCode);
+    if (!products || products.length === 0) {
+      throw new NotFoundException(`No gift card found for brand: ${brandName}`);
+    }
+
+    const product = this.reloadlyService.pickBestProduct(products, 'USD', amount);
+    if (!product) {
+      throw new NotFoundException(`No suitable product found for brand: ${brandName} with amount: ${amount}`);
+    }
+
+    const user = await this.userService.findOne(uid);
+    const orderResult = await this.reloadlyService.orderGiftCardViaProductsEndpoint(
+      product.productId,
+      uid,
+      amount,
+      user.email,
+      user.name,
+    );
+
+    const transactionId = orderResult.transactionId;
+    if (!transactionId) {
+      throw new NotFoundException('Transaction ID not found in order result');
+    }
+
+    await this.userService.decreaseBalance(uid, amount, manager);
+    await this.balanceTransactionService.createTransaction({
+      userUid: uid,
+      amount,
+      type: BalanceChangeTypeEnum.Debit,
+      reason: BalanceChangeReasonEnum.Cashout,
+    }, manager);
+
+    const cashout = await this.create(uid, {
+      amount,
+      method: `gift-card-${brandName}`,
+      status: 'pending',
+      email: user.email,
+      completedAt: new Date(),
+      transactionId: String(transactionId),
+    }, manager);
+
+    await this.giftCardService.create({
+      userUid: user.uid,
+      brandName,
+      amount,
+      cardNumber: null,
+      pin: null,
+      transactionId,
+    }, manager);
+
+    return {
+      cashout,
+      transactionId,
+    };
+  }
+
+  async getGiftCardCodes(transactionId: string, uid: string, manager?: EntityManager): Promise<GiftCard> {
+    const cashout = await this.findAllWithFilters({ transactionId: String(transactionId) }, manager);
+    if (!cashout) {
+      throw new NotFoundException(`Cashout with transaction ID ${transactionId} not found`);
+    }
+    const cards = await this.reloadlyService.getGiftCardCodes(transactionId);
+
+    if (cards && cards.length > 0) {
+      await this.update(cashout.id, {
+        status: 'completed',
+        completedAt: new Date(),
+      }, manager);
+
+      const giftCards = await this.giftCardService.findOneWithFilters({ transactionId }, manager);
+      if (giftCards) {
+        const firstCard = cards[0];
+        await this.giftCardService.update(giftCards.id, {
+          cardNumber: firstCard.cardNumber,
+          pin: firstCard.pinCode,
+        }, manager);
+
+        try {
+          await this.emailService.sendGiftCardEmail(
+            cashout.email,
+            cashout.method.replace('gift-card-', ''),
+            Number(cashout.amount),
+            firstCard.cardNumber,
+            firstCard.pinCode,
+            cashout.user?.name || cashout.email,
+          );
+        } catch (err) {
+          console.error('Failed to send gift card email:', err);
+        }
+      }
+    }
+
+    return this.giftCardService.findOneWithFilters({ transactionId }, manager);
   }
 }
