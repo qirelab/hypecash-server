@@ -1,7 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import axios, { AxiosInstance } from 'axios';
-import { FindBrandByNameParams } from './dtos/find-by-name';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
+import { AvailabilityMetodDto } from '../dtos/availability-metod.dto';
 import { ProductReloadlyResponse } from './dtos/product-reloadly';
+import { FindBrandByNameParams } from './dtos/find-by-name';
 
 @Injectable()
 export class ReloadlyService {
@@ -12,8 +15,9 @@ export class ReloadlyService {
   private readonly authHost = 'https://auth.reloadly.com';
   private axiosInstance: AxiosInstance;
   private token: { value: string; expiresAt: number } | null = null;
+  private readonly DEFAULT_BRANDS = ['Visa', 'Google Play', 'App Store', 'Amazon'];
 
-  constructor() {
+  constructor(@Inject(CACHE_MANAGER) private cacheManager: Cache) {
     this.axiosInstance = axios.create({
       baseURL: this.baseHost,
       timeout: 15000,
@@ -22,6 +26,10 @@ export class ReloadlyService {
         'Content-Type': 'application/json',
       },
     });
+  }
+
+  private makeCacheKey(country: string) {
+    return `reloadly:${country.toUpperCase()}`;
   }
 
   public async getAccessToken(): Promise<string> {
@@ -126,7 +134,7 @@ export class ReloadlyService {
     const orderBody = {
       productId: Number(productId),
       quantity: 1,
-      unitPrice: Number(amount * 0.95),
+      unitPrice: Number(amount),
       customIdentifier: `${userUid}-${Date.now()}`,
       senderName: senderName,
       recipientEmail: recipientEmail,
@@ -162,6 +170,36 @@ export class ReloadlyService {
       console.error('Could not fetch order status: ' + (err as Error).message);
       return null;
     }
+  }
+
+  public async getAvailability(country: string): Promise<AvailabilityMetodDto> {
+    const key = this.makeCacheKey(country);
+
+    const cached = await this.cacheManager.get<AvailabilityMetodDto>(key);
+    if (cached) {
+      return cached;
+    }
+
+    const results: AvailabilityMetodDto = new AvailabilityMetodDto();
+
+    await Promise.all(
+      this.DEFAULT_BRANDS.map(async (brand) => {
+        try {
+          const products = await this.findBrandByName(brand, country);
+          const active = Array.isArray(products) && products.some((p: ProductReloadlyResponse) => {
+            const status = (p.status).toString().toUpperCase();
+            return status === 'ACTIVE';
+          });
+          results[brand] = active;
+        } catch (err) {
+          console.error('Error checking availability for ' + brand + ': ' + (err as Error).message);
+          results[brand] = false;
+        }
+      }),
+    );
+
+    await this.cacheManager.set(key, results, 10 * 60 * 1000);
+    return results;
   }
 
   private normalizeProductRaw(p) {

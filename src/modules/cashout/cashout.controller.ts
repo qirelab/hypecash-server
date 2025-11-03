@@ -135,7 +135,7 @@ export class CashoutController {
     const { brandName, amount } = body;
     const countryCode = geoip.lookup(ip)?.country || 'BY';
     return await this.dataSource.manager.transaction(async (manager) => {
-      const { transactionId } = await this.cashoutService.purchaseGiftCard(brandName, amount, uid, countryCode, manager);
+      const { transactionId } = await this.cashoutService.purchaseGiftCard(brandName, amount / 1000, uid, countryCode, manager);
       return await this.cashoutService.getGiftCardCodes(transactionId, uid, manager);
     });
   }
