@@ -95,7 +95,7 @@ export class OfferService {
           relatedEntityId,
           reasonCustom,
         },
-        manager,
+          manager,
         );
       } catch (err) {
         console.error(`Failed to create referral Earning for user ${userUid}:`, err?.message ?? err);
@@ -396,7 +396,7 @@ export class OfferService {
             name,
             price: Number((payout * 1000).toFixed(2)),
             image: image_url,
-            description: description2 ? description2 : description1 || name,
+            description: description2 ? description2 : description1,
             isAndroid: hasAll || allTargets.includes('android'),
             isIos: hasAll || allTargets.includes('ios'),
             isDesktop: hasAll || allTargets.some(v =>
@@ -404,7 +404,7 @@ export class OfferService {
             ),
             type: isOther ? 'other' : 'game',
             gameUrl: click_url,
-            requirements: description1 ? description1 : description2 || name,
+            requirements: description1,
             partner: 'Notik',
             countries:
               !country_code?.length || (country_code.length === 1 && String(country_code[0]).toLowerCase() === 'all')
