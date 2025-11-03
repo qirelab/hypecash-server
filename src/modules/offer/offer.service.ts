@@ -382,7 +382,6 @@ export class OfferService {
           os = [],
           description1 = '',
           description2 = '',
-          description3 = '',
           payout = 0,
           events = [],
           categories = [],
@@ -397,7 +396,7 @@ export class OfferService {
             name,
             price: Number((payout * 1000).toFixed(2)),
             image: image_url,
-            description: [description1, description2, description3].filter(Boolean).join(' ') || name,
+            description: description2 ? description2 : description1 || name,
             isAndroid: hasAll || allTargets.includes('android'),
             isIos: hasAll || allTargets.includes('ios'),
             isDesktop: hasAll || allTargets.some(v =>
@@ -405,7 +404,7 @@ export class OfferService {
             ),
             type: isOther ? 'other' : 'game',
             gameUrl: click_url,
-            requirements: [description1, description2, description3].filter(Boolean).join(' '),
+            requirements: description1 ? description1 : description2 || name,
             partner: 'Notik',
             countries:
               !country_code?.length || (country_code.length === 1 && String(country_code[0]).toLowerCase() === 'all')
