@@ -170,7 +170,7 @@ export class BalanceTransactionService {
     return Number(result?.total) || 0;
   }
 
-  async getTotalEarningsFromTasksCompleted(limit: number, offset: number) {
+  async getTotalEarningsFromTasksCompleted(limit: number, offset: number, from: number | Date, to: number | Date) {
     const baseQuery = this.balanceTransactionRepository
       .createQueryBuilder('tx')
       .leftJoin('tx.user', 'user')
@@ -179,13 +179,27 @@ export class BalanceTransactionService {
       .groupBy('tx.userUid')
       .addGroupBy('user.id');
 
-    const totalUsersResult = await this.balanceTransactionRepository
+    if (from) {
+      baseQuery.andWhere('tx.createdAt >= :from', { from });
+    }
+    if (to) {
+      baseQuery.andWhere('tx.createdAt <= :to', { to });
+    }
+
+    const totalUsersQb = await this.balanceTransactionRepository
       .createQueryBuilder('tx')
       .select('COUNT(DISTINCT tx.userUid)', 'count')
       .where('tx.type = :type', { type: 'credit' })
-      .andWhere('tx.reason = :reason', { reason: BalanceChangeReasonEnum.TaskCompleted })
-      .getRawOne();
+      .andWhere('tx.reason = :reason', { reason: BalanceChangeReasonEnum.TaskCompleted });
 
+    if (from) {
+      totalUsersQb.andWhere('tx.createdAt >= :from', { from });
+    }
+    if (to) {
+      totalUsersQb.andWhere('tx.createdAt <= :to', { to });
+    }
+
+    const totalUsersResult = await totalUsersQb.getRawOne();
     const totalUsers = Number(totalUsersResult.count);
 
     const results = await baseQuery
@@ -215,7 +229,7 @@ export class BalanceTransactionService {
 
     return {
       meta: {
-        totalUsers: Number(totalUsers),
+        total: Number(totalUsers),
         offset,
         limit,
       },

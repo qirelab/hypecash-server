@@ -47,9 +47,29 @@ export class EarningController {
     description: 'Returns average time to first cashout, total earnings, cashouts yesterday, and earnings yesterday',
     type: EarningStatistics,
   })
-  async getLeaderboard(@Query() query: QueryDto) {
+  async getLeaderboard(@Query() query: QueryDto, @Query('isDaily') isDaily?: string) {
     const { limit, offset } = query;
-    const result = await this.balanceTransactionService.getTotalEarningsFromTasksCompleted(limit, offset);
+    const daily = isDaily === 'true';
+
+    let from: Date | undefined = undefined;
+    let to: Date | undefined = undefined;
+
+    if (daily) {
+      const now = new Date();
+      from = new Date(now);
+      from.setHours(0, 0, 0, 0);
+      to = new Date(now);
+      to.setHours(23, 59, 59, 999);
+    } else {
+      const now = new Date();
+      to = new Date(now);
+      to.setHours(23, 59, 59, 999);
+      from = new Date(now);
+      from.setDate(from.getDate() - 29);
+      from.setHours(0, 0, 0, 0);
+    }
+
+    const result = await this.balanceTransactionService.getTotalEarningsFromTasksCompleted(limit, offset, from, to);
     return result;
   }
 
