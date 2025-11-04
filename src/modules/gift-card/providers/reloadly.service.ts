@@ -192,7 +192,6 @@ export class ReloadlyService {
           });
           results[brand] = active;
         } catch (err) {
-          console.error('Error checking availability for ' + brand + ': ' + (err as Error).message);
           results[brand] = false;
         }
       }),
