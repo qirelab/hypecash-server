@@ -22,6 +22,7 @@ import { NotificationModule } from './notification/notification.module';
 import { AffiliatesModule } from './modules/affiliates/affiliates.module';
 import { TestModule } from './modules/test/test.module';
 import { RewardsModule } from './modules/rewards/rewards.module';
+import { BonusCodeModule } from './modules/bonus-code/bonus-code.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { RewardsModule } from './modules/rewards/rewards.module';
     ReviewModule,
     AffiliatesModule,
     NotificationModule,
+    BonusCodeModule,
     MailerModule.forRoot({
       transport: {
         service: 'gmail',

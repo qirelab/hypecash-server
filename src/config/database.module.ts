@@ -14,6 +14,8 @@ import { Review } from '@/modules/review/entities/review.entity';
 import { Task } from '@/modules/task/entities/task.entity';
 import { UserTask } from '@/modules/userTask/entities/usertask.entity';
 import { OfferCallbackTransaction } from '@/modules/offerCallbackTransaction/entities/offerCallbackTransaction.entity';
+import { BonusCode } from '@/modules/bonus-code/entities/bonus-code.entity';
+import { BonusCodeUsage } from '@/modules/bonus-code/entities/bonus-code-usage.entity';
 
 @Module({
   imports: [
@@ -33,6 +35,7 @@ import { OfferCallbackTransaction } from '@/modules/offerCallbackTransaction/ent
             User, RequestsLogs, Referral, Review,
             BalanceTransaction, Offer, Task, Cashout, UserOffer,
             UserTask, ReferralEarning, OfferCallbackTransaction,
+            BonusCode, BonusCodeUsage,
           ],
         };
       },
