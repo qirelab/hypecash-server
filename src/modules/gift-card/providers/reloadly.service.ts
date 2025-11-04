@@ -192,7 +192,7 @@ export class ReloadlyService {
           });
           results[brand] = active;
         } catch (err) {
-          results[brand] = false;
+          results[brand] = err ? false : true;
         }
       }),
     );
