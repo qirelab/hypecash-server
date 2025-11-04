@@ -95,7 +95,7 @@ export class OfferService {
           relatedEntityId,
           reasonCustom,
         },
-          manager,
+        manager,
         );
       } catch (err) {
         console.error(`Failed to create referral Earning for user ${userUid}:`, err?.message ?? err);
