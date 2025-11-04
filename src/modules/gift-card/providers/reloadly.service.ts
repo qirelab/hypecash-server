@@ -184,12 +184,17 @@ export class ReloadlyService {
 
     await Promise.all(
       this.DEFAULT_BRANDS.map(async (brand) => {
-        const products = await this.findBrandByName(brand, country);
-        const active = Array.isArray(products) && products.some((p: ProductReloadlyResponse) => {
-          const status = (p.status).toString().toUpperCase();
-          return status === 'ACTIVE';
-        });
-        results[brand] = active;
+        try {
+          const products = await this.findBrandByName(brand, country);
+          const active = Array.isArray(products) && products.some((p: ProductReloadlyResponse) => {
+            const status = (p.status).toString().toUpperCase();
+            return status === 'ACTIVE';
+          });
+          results[brand] = active;
+        } catch (err) {
+          console.error('Error checking availability for ' + brand + ': ' + (err as Error).message);
+          results[brand] = false;
+        }
       }),
     );
 
