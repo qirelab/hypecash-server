@@ -20,7 +20,7 @@ export class UserOfferService {
     @InjectRepository(UserOffer, 'postgres')
     private readonly userOfferRepository: Repository<UserOffer>,
     private readonly userTaskService: UserTaskService,
-  ) { }
+  ) {}
 
   async findByUserUidAndGameIdAndPartner(userUid: string, gameId: string, partner: string): Promise<UserOffer> {
     const userOffer = await this.userOfferRepository.findOne({
@@ -34,9 +34,7 @@ export class UserOfferService {
     });
 
     if (!userOffer) {
-      throw new NotFoundException(
-        `UserOffer not found for userUid=${userUid}, gameId=${gameId}, parntner=${partner}`,
-      );
+      throw new NotFoundException(`UserOffer not found for userUid=${userUid}, gameId=${gameId}, parntner=${partner}`);
     }
 
     return userOffer;
@@ -73,7 +71,7 @@ export class UserOfferService {
     if (offer.tasks?.length) {
       await this.userTaskService.createMany(
         savedUserOffer.id,
-        offer.tasks.map(task => ({
+        offer.tasks.map((task) => ({
           ...task,
           completionDate: null,
           rewardReceived: false,
@@ -85,7 +83,11 @@ export class UserOfferService {
     return savedUserOffer;
   }
 
-  async getUserOffers(userUid: string, limit: number = 10, offset: number = 0): Promise<{
+  async getUserOffers(
+    userUid: string,
+    limit: number = 10,
+    offset: number = 0,
+  ): Promise<{
     meta: { total: number; offset: number; limit: number };
     data: OfferShortInfo[];
   }> {
@@ -101,10 +103,11 @@ export class UserOfferService {
         limit,
         offset,
       },
-      data: userOffers.map(userOffer => ({
+      data: userOffers.map((userOffer) => ({
         id: userOffer.offer.id,
         name: userOffer.offer.name,
         image: userOffer.offer.image,
+        price: userOffer.offer.price,
       })),
     };
   }
@@ -112,10 +115,7 @@ export class UserOfferService {
   async expireUserOffersByOfferIds(offerIds: string[]): Promise<void> {
     if (!offerIds.length) return;
 
-    await this.userOfferRepository.update(
-      { offerId: In(offerIds) },
-      { status: OfferStatusEnum.Expired },
-    );
+    await this.userOfferRepository.update({ offerId: In(offerIds) }, { status: OfferStatusEnum.Expired });
   }
 
   async recalcAndUpdateStatus(userOfferId: string, manager?: EntityManager): Promise<void> {
@@ -145,7 +145,7 @@ export class UserOfferService {
       .orderBy('count', 'DESC')
       .getRawMany<{ offerId: string; count: string }>();
 
-    return raw.map(r => ({
+    return raw.map((r) => ({
       offerId: r.offerId,
       count: Number(r.count),
     }));
@@ -180,7 +180,7 @@ export class UserOfferService {
       relations: ['offer'],
     });
 
-    const modifiedUserOffers: UserOfferEarnings[] = UserEarnings.map(userOffer => ({
+    const modifiedUserOffers: UserOfferEarnings[] = UserEarnings.map((userOffer) => ({
       id: userOffer.id,
       status: userOffer.status,
       tasks: userOffer.userTasks.map((userTask) => ({

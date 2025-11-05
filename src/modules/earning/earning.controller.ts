@@ -6,7 +6,6 @@ import { QueryDto } from '../review/dtos/Query.dto';
 import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
 import { UserService } from '../user/user.service';
 import { UserOfferService } from '../userOffer/userOffer.service';
-import { OfferStatusEnum } from '../userOffer/types/userOffer.type';
 import { ReferralService } from '../referral/referral.service';
 import { EarningStatistics } from './types/earning.type';
 
@@ -80,7 +79,7 @@ export class EarningController {
   @ApiResponse({ status: 200 })
   async getLeaderboardEntry(@Param('uid') uid: string) {
     const user = await this.userService.findOne(uid);
-    const userOffers = await this.userOfferService.getUserEarningsOffers(uid, OfferStatusEnum.Completed);
+    const userOffers = await this.userOfferService.getUserEarningsOffers(uid);
 
     const totalEarnings = await this.balanceTransactionService.getTotalEarnedByUserUid(uid);
     const totalEarningsThirtyDaysAgo = await this.balanceTransactionService.getTotalEarnedByUserUidThirtyDaysAgo(uid);
