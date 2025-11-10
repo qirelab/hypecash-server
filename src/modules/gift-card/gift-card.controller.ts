@@ -25,7 +25,7 @@ export class GiftCardController {
   ): Promise<AvailabilityResponseDto> {
     const countryCode = geoip.lookup(ip)?.country || 'DE';
     const currencyCode = await this.reloadlyService.getCountryInfo(countryCode);
-    const usdExchangeRate = await this.cashoutService.getExchangeRate(currencyCode);
+    const usdExchangeRate = await this.reloadlyService.getExchangeRate(currencyCode);
     return {
       country: countryCode,
       availability: await this.reloadlyService.getAvailability(countryCode),

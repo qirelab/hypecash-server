@@ -362,9 +362,4 @@ export class CashoutService {
 
     return this.giftCardService.findOneWithFilters({ transactionId }, manager);
   }
-
-  async getExchangeRate(currencyCode: string): Promise<number> {
-    const fxRes = await axios.get(`${process.env.EXCHANGE_RATE_API_URL}/${currencyCode}`);
-    return fxRes.data.conversion_rate;
-  }
 }

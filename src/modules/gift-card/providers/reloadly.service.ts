@@ -64,6 +64,18 @@ export class ReloadlyService {
     return res.data.currencyCode;
   }
 
+  async getExchangeRate(currencyCode: string): Promise<number> {
+    const token = await this.getAccessToken();
+    const res = await this.axiosInstance.get(`/fx-rate`, {
+      headers: { Authorization: `Bearer ${token}` },
+      params: {
+        currencyCode,
+        amount: 1,
+      },
+    });
+    return Number(res.data.senderAmount.toFixed(2));
+  }
+
   public async findBrandByName(name?: string, country?: string) {
     const token = await this.getAccessToken();
     const params: FindBrandByNameParams = { pageSize: 200 };
