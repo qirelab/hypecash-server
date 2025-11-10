@@ -1,163 +1,164 @@
 <body>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-            color: #000;
-        }
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      color: #000;
+    }
 
-        table {
-            border-spacing: 0;
-            border-collapse: collapse;
-            width: 100%;
-        }
+    table {
+      border-spacing: 0;
+      border-collapse: collapse;
+      width: 100%;
+    }
 
-        .email-container {
-            max-width: 600px;
-            margin: 20px auto;
-            background-color: #fff;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            overflow: hidden;
-        }
+    .email-container {
+      max-width: 600px;
+      margin: 20px auto;
+      background-color: #fff;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      overflow: hidden;
+    }
 
-        .header {
-            background-color: #070C16;
-            text-align: center;
-            padding: 20px;
-        }
+    .header {
+      background-color: #070C16;
+      text-align: center;
+      padding: 20px;
+    }
 
-        .header img {
-            max-width: 200px;
-        }
+    .header img {
+      max-width: 200px;
+    }
 
-        .content {
-            padding: 18px;
-            text-align: left;
-            font-size: 16px;
-        }
+    .content {
+      padding: 18px;
+      text-align: left;
+      font-size: 16px;
+    }
 
-        .content h1 {
-            font-size: 18px;
-            margin: 0 0 15px 0;
-        }
+    .content h1 {
+      font-size: 18px;
+      margin: 0 0 15px 0;
+    }
 
-        .content p {
-            margin: 15px 0;
-            font-size: 16px;
-        }
+    .content p {
+      margin: 15px 0;
+      font-size: 16px;
+    }
 
-        .card-info {
-            background-color: #f9f9f9;
-            padding: 20px;
-            margin: 20px 0;
-            border-radius: 5px;
-        }
+    .card-info {
+      background-color: #f9f9f9;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 5px;
+    }
 
-        .card-info p {
-            margin: 10px 0;
-            font-size: 14px;
-        }
+    .card-info p {
+      margin: 10px 0;
+      font-size: 14px;
+    }
 
-        .code {
-            background-color: #fff;
-            padding: 15px;
-            margin: 10px 0;
-            border: 2px solid #91FF4D;
-            border-radius: 4px;
-            font-size: 20px;
-            font-weight: bold;
-            color: #2196F3;
-            text-align: center;
-        }
+    .code {
+      background-color: #fff;
+      padding: 15px;
+      margin: 10px 0;
+      border: 2px solid #91FF4D;
+      border-radius: 4px;
+      font-size: 20px;
+      font-weight: bold;
+      color: #2196F3;
+      text-align: center;
+    }
 
-        .code-label {
-            font-size: 14px;
-            color: #666;
-            margin-bottom: 5px;
-        }
+    .code-label {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 5px;
+    }
 
-        .footer {
-            background-color: #f9f9f9;
-            text-align: center;
-            padding: 15px;
-            font-size: 12px;
-            color: #777;
-        }
+    .footer {
+      background-color: #f9f9f9;
+      text-align: center;
+      padding: 15px;
+      font-size: 12px;
+      color: #777;
+    }
 
-        .footer p {
-            margin: 5px 0;
-        }
+    .footer p {
+      margin: 5px 0;
+    }
 
-        .reviews {
-            padding: 10px 50px;
-            font-size: 14px;
-            color: #000;
-        }
+    .reviews {
+      padding: 10px 50px;
+      font-size: 14px;
+      color: #000;
+    }
 
-        .reviews table {
-            width: 100%;
-            border-spacing: 0;
-        }
+    .reviews table {
+      width: 100%;
+      border-spacing: 0;
+    }
 
-        .reviews td {
-            text-align: center;
-        }
-    </style>
+    .reviews td {
+      text-align: center;
+    }
+  </style>
 
-    <table class="email-container" align="center">
-        <tr>
-            <td class="header">
-                <img src="{{logoUrl}}" alt="Logo" title="Logo">
+  <table class="email-container" align="center">
+    <tr>
+      <td class="header">
+        <img src="{{logoUrl}}" title="Logo" alt="Logo">
+      </td>
+    </tr>
+    <tr>
+      <td class="content">
+        <h1>Your {{brandName}} Gift Card is Ready! 💳</h1>
+        <p>Hello {{username}},</p>
+        <p>Your {{brandName}} gift card for {{amount}} {{currencyCode}} has been successfully purchased.</p>
+
+        <div class="card-info">
+          <p><strong>Brand:</strong> {{brandName}}</p>
+          <p><strong>Amount:</strong> {{amount}} {{currencyCode}}</p>
+          {{#if cardNumber}}
+          <div class="code-label">Card Number:</div>
+          <div class="code">{{cardNumber}}</div>
+          {{/if}}
+          {{#if pin}}
+          <div class="code-label">PIN Code:</div>
+          <div class="code">{{pin}}</div>
+          {{/if}}
+        </div>
+
+        <p>Thank you for using HypeCash!</p>
+      </td>
+    </tr>
+    <tr>
+      <td class="reviews" colspan="4">
+        <table>
+          <tr>
+            <td>
+              <strong>Excellent</strong>
             </td>
-        </tr>
-        <tr>
-            <td class="content">
-                <h1>Your {{brandName}} Gift Card is Ready! 💳</h1>
-                <p>Hello {{username}},</p>
-                <p>Your {{brandName}} gift card for ${{amount}} USD has been successfully purchased.</p>
-
-                <div class="card-info">
-                    <p><strong>Brand:</strong> {{brandName}}</p>
-                    <p><strong>Amount:</strong> ${{amount}} USD</p>
-                    {{#if cardNumber}}
-                    <div class="code-label">Card Number:</div>
-                    <div class="code">{{cardNumber}}</div>
-                    {{/if}}
-                    {{#if pin}}
-                    <div class="code-label">PIN Code:</div>
-                    <div class="code">{{pin}}</div>
-                    {{/if}}
-                </div>
-
-                <p>Thank you for using HypeCash!</p>
+            <td>
+              <img src="{{starsUrl}}" width="100px" alt="Stars" title="Stars">
             </td>
-        </tr>
-        <tr>
-            <td class="reviews" colspan="4">
-                <table>
-                    <tr>
-                        <td style="font-size: 14px; color: #000000;">
-                            <strong>Excellent</strong>
-                        </td>
-                        <td>
-                            <img src="{{starsUrl}}" width="100px" alt="Stars" title="Stars">
-                        </td>
-                        <td style="font-size: 14px; color: #000000;">
-                            <strong>based on 158,222 reviews</strong>
-                        </td>
-                        <td>
-                            <img src="{{trustpilotUrl}}" width="80px" alt="Trustpilot" title="Trustpilot">
-                        </td>
-                    </tr>
-                </table>
+            <td>
+              <strong>based on 158,222 reviews</strong>
             </td>
-        </tr>
-        <tr>
-            <td class="footer">
-                <p>© 2025 Hypecash. All rights reserved.</p>
+            <td>
+              <img src="{{trustpilotUrl}}" width="80px" alt="Trustpilot" title="Trustpilot">
             </td>
-        </tr>
-    </table>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+    <tr>
+      <td class="footer">
+        <p>© 2025 Hypecash. All rights reserved.</p>
+      </td>
+    </tr>
+  </table>
 </body>

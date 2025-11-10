@@ -44,6 +44,7 @@ export class EmailService {
     cardNumber?: string,
     pin?: string,
     username?: string,
+    currencyCode?: string,
   ) {
     await this.mailerService.sendMail({
       subject: `Your ${brandName} Gift Card - HypeCash`,
@@ -55,6 +56,7 @@ export class EmailService {
         amount,
         cardNumber,
         pin,
+        currencyCode,
         logoUrl: `${this.domain}/public/logo.png`,
         starsUrl: `${this.domain}/public/stars.png`,
         trustpilotUrl: `${this.domain}/public/trustpilot.png`,

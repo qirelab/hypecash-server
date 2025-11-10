@@ -9,5 +9,5 @@ export class PaypalWithdrawDto {
 
   @ApiProperty()
   @IsEmail()
-  email: string;
+  emailCashout: string;
 }

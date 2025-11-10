@@ -1,4 +1,4 @@
-import { IsNumber, Min, IsString, IsNotEmpty} from 'class-validator';
+import { IsNumber, Min, IsString, IsNotEmpty } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class GiftCardPurchaseDto {
@@ -11,4 +11,14 @@ export class GiftCardPurchaseDto {
   @IsNumber()
   @Min(1)
   amount: number;
+
+  @ApiProperty({ example: 1 })
+  @IsNumber()
+  @IsNotEmpty()
+  exchangeRate: number;
+
+  @ApiProperty({ example: 'USD' })
+  @IsString()
+  @IsNotEmpty()
+  currencyCode: string;
 }

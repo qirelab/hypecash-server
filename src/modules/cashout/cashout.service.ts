@@ -258,16 +258,19 @@ export class CashoutService {
     amount: number,
     uid: string,
     countryCode?: string,
+    exchangeRate?: number,
+    currencyCode?: string,
     manager?: EntityManager,
-  ): Promise<{cashout: Cashout, transactionId: string}> {
-    await this.userService.checkBalance(uid, amount, manager);
+  ): Promise<{ cashout: Cashout, transactionId: string }> {
+    const amountInUSD = Number((amount / 1000 / exchangeRate).toFixed(2)) * 1000;
+    await this.userService.checkBalance(uid, amountInUSD, manager);
 
     const products = await this.reloadlyService.findBrandByName(brandName, countryCode);
     if (!products || products.length === 0) {
       throw new NotFoundException(`No gift card found for brand: ${brandName}`);
     }
 
-    const product = this.reloadlyService.pickBestProduct(products, 'USD', amount);
+    const product = this.reloadlyService.pickBestProduct(products, currencyCode, amount / 1000);
     if (!product) {
       throw new NotFoundException(`No suitable product found for brand: ${brandName} with amount: ${amount}`);
     }
@@ -276,7 +279,7 @@ export class CashoutService {
     const orderResult = await this.reloadlyService.orderGiftCardViaProductsEndpoint(
       product.productId,
       uid,
-      amount,
+      amount / 1000,
       user.email,
       user.name,
     );
@@ -286,16 +289,16 @@ export class CashoutService {
       throw new NotFoundException('Transaction ID not found in order result');
     }
 
-    await this.userService.decreaseBalance(uid, amount, manager);
+    await this.userService.decreaseBalance(uid, amountInUSD, manager);
     await this.balanceTransactionService.createTransaction({
       userUid: uid,
-      amount,
+      amount: amountInUSD,
       type: BalanceChangeTypeEnum.Debit,
       reason: BalanceChangeReasonEnum.Cashout,
     }, manager);
 
     const cashout = await this.create(uid, {
-      amount,
+      amount: amountInUSD,
       method: `gift-card-${brandName}`,
       status: 'pending',
       email: user.email,
@@ -306,7 +309,7 @@ export class CashoutService {
     await this.giftCardService.create({
       userUid: user.uid,
       brandName,
-      amount,
+      amount: amount / 1000,
       cardNumber: null,
       pin: null,
       transactionId,
@@ -318,7 +321,9 @@ export class CashoutService {
     };
   }
 
-  async getGiftCardCodes(transactionId: string, uid: string, manager?: EntityManager): Promise<GiftCard> {
+  async getGiftCardCodes(transactionId: string, uid: string,
+    amount: number, currencyCode: string,
+    manager?: EntityManager): Promise<GiftCard> {
     const cashout = await this.findAllWithFilters({ transactionId: String(transactionId) }, manager);
     if (!cashout) {
       throw new NotFoundException(`Cashout with transaction ID ${transactionId} not found`);
@@ -343,10 +348,11 @@ export class CashoutService {
           await this.emailService.sendGiftCardEmail(
             cashout.email,
             cashout.method.replace('gift-card-', ''),
-            Number(cashout.amount),
+            Number(amount / 1000),
             firstCard.cardNumber,
             firstCard.pinCode,
             cashout.user?.name || cashout.email,
+            currencyCode,
           );
         } catch (err) {
           console.error('Failed to send gift card email:', err);
@@ -355,5 +361,10 @@ export class CashoutService {
     }
 
     return this.giftCardService.findOneWithFilters({ transactionId }, manager);
+  }
+
+  async getExchangeRate(currencyCode: string): Promise<number> {
+    const fxRes = await axios.get(`${process.env.EXCHANGE_RATE_API_URL}/${currencyCode}`);
+    return fxRes.data.conversion_rate;
   }
 }

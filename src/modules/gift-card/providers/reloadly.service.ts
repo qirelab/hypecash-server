@@ -56,6 +56,14 @@ export class ReloadlyService {
     return data.access_token;
   }
 
+  async getCountryInfo(countryCode: string): Promise<string> {
+    const token = await this.getAccessToken();
+    const res = await this.axiosInstance.get(`/countries/${countryCode}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.data.currencyCode;
+  }
+
   public async findBrandByName(name?: string, country?: string) {
     const token = await this.getAccessToken();
     const params: FindBrandByNameParams = { pageSize: 200 };

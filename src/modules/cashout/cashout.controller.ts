@@ -56,17 +56,17 @@ export class CashoutController {
     @Body() body: PaypalWithdrawDto,
   ): Promise<{ success: boolean }> {
     const { uid } = req.user;
-    const { amount, email } = body;
+    const { amount, emailCashout } = body;
     return await this.dataSource.manager.transaction(async (manager) => {
       const {
         batch_header: { payout_batch_id, batch_status },
-      } = await this.cashoutService.sendPayoutByPayPal(email, amount, uid, manager);
+      } = await this.cashoutService.sendPayoutByPayPal(emailCashout, amount, uid, manager);
       await this.cashoutService.create(uid, {
         amount,
         method: 'paypal',
         transactionId: payout_batch_id,
         status: batch_status.toLowerCase(),
-        email,
+        email: emailCashout,
         completedAt: new Date(),
       }, manager);
       return { success: true };
@@ -132,11 +132,14 @@ export class CashoutController {
     @RealIP() ip: string,
   ): Promise<GiftCard> {
     const { uid } = req.user;
-    const { brandName, amount } = body;
-    const countryCode = geoip.lookup(ip)?.country || 'BY';
+    const { brandName, amount, exchangeRate, currencyCode } = body;
+    const countryCode = geoip.lookup(ip)?.country || 'DE';
     return await this.dataSource.manager.transaction(async (manager) => {
-      const { transactionId } = await this.cashoutService.purchaseGiftCard(brandName, amount / 1000, uid, countryCode, manager);
-      return await this.cashoutService.getGiftCardCodes(transactionId, uid, manager);
+      const { transactionId } = await this.cashoutService.purchaseGiftCard(
+        brandName, amount, uid, countryCode,
+        exchangeRate, currencyCode,
+        manager);
+      return await this.cashoutService.getGiftCardCodes(transactionId, uid, amount, currencyCode, manager);
     });
   }
 }

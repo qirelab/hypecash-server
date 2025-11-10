@@ -16,7 +16,7 @@ import { CashoutController } from './cashout.controller';
     forwardRef(() => UserModule),
     NotificationModule,
     BalanceTransactionModule,
-    GiftCardModule,
+    forwardRef(() => GiftCardModule),
   ],
   providers: [CashoutService, EmailService],
   controllers: [CashoutController],

@@ -7,5 +7,11 @@ export class AvailabilityResponseDto {
 
     @ApiProperty({ type: AvailabilityMetodDto })
     availability: AvailabilityMetodDto;
+
+    @ApiProperty({ example: 'USD', description: 'Currency code' })
+    currencyCode: string;
+
+    @ApiProperty({ example: 1.0, description: 'Exchange rate from USD to currency' })
+    usdExchangeRate: number;
 }
 
