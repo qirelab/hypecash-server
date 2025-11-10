@@ -17,3 +17,7 @@ export class ClaimSevenDaysStreakDto {
   @ApiProperty()
   claimedAmount: number;
 }
+
+export class DailyBonusLadderResponse {
+
+}

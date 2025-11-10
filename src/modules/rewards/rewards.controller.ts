@@ -1,12 +1,14 @@
 import { BadRequestException, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
 import { SevenDaysStreakService } from '../sevenDaysStreak/sevenDaysStreak.service';
-import { ClaimSevenDaysStreakDto, SevenDaysStreakProgressResponce } from './types/rewards.type';
+import { DailyBonusLadderService } from '../dailyBonusLadder/dailyBonusLadder.service';
+import { ClaimSevenDaysStreakDto, DailyBonusLadderResponse, SevenDaysStreakProgressResponce } from './types/rewards.type';
 
 @Controller('rewards')
 export class RewardsController {
   constructor(
     private readonly sevenDaysStreakService: SevenDaysStreakService,
+    private readonly dailyBonusLadderService: DailyBonusLadderService,
   ) { }
 
   @Get('/seven-days-streak')
@@ -54,5 +56,12 @@ export class RewardsController {
       default:
         throw new BadRequestException(`Unknown action "${action}"`);
     }
+  }
+
+  @Get('/daily-bonus-ladder')
+  @UseGuards(FirebaseAuthGuard)
+  async getDailyBonusLadder(): Promise<DailyBonusLadderResponse> {
+    const dailyBonusLadder = await this.dailyBonusLadderService.getDailyBonusLadder();
+    return { dailyBonusLadder };
   }
 }

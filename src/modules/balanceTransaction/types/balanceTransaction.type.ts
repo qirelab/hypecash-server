@@ -5,6 +5,7 @@ export enum BalanceChangeReasonEnum {
   RewardsClaim = 'rewards_claim',
   Cashout = 'cashout',
   BonusCode = 'bonus_code',
+  DailyBonusLadder = 'daily_bonus_ladder',
   Other = 'other',
 }
 

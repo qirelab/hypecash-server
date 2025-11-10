@@ -299,4 +299,43 @@ export class BalanceTransactionService {
     return result.affected ?? 0;
   }
   //////////////////////////////////////////
+
+  async getTopThreeWins(): Promise<{
+    userUid: string;
+    name: string;
+    avatarUrl: string;
+    balance: number;
+    winsLast24h: number;
+  }[]> {
+    const hours = 24 * 60 * 60 * 1000;
+    const now = new Date();
+    const start = new Date(now.getTime() - hours);
+
+    const qb = this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .innerJoin('users', 'u', 'u.uid = tx.userUid')
+      .select('tx.userUid', 'userUid')
+      .addSelect('u.name', 'name')
+      .addSelect('u.avatarUrl', 'avatarUrl')
+      .addSelect('u.balance', 'balance')
+      .addSelect('SUM(tx.amount)', 'wins')
+      .where('tx.createdAt >= :start', { start })
+      .andWhere('tx.type = :credit', { credit: BalanceChangeTypeEnum.Credit })
+      .andWhere('tx.reason = :reason', { reason: BalanceChangeReasonEnum.DailyBonusLadder })
+      .groupBy('tx.userUid')
+      .addGroupBy('u.name')
+      .addGroupBy('u.avatarUrl')
+      .addGroupBy('u.balance')
+      .orderBy('wins', 'DESC')
+      .limit(3);
+
+    const rows = await qb.getRawMany();
+    return rows.map(r => ({
+      userUid: r.userUid,
+      name: r.name,
+      avatarUrl: r.avatarUrl,
+      balance: Number(r.balance),
+      winsLast24h: Number(r.wins),
+    }));
+  }
 }
