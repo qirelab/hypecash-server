@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, MoreThanOrEqual, Repository } from 'typeorm';
+import { Between, EntityManager, MoreThanOrEqual, Repository } from 'typeorm';
 import { BalanceTransaction } from './entities/balanceTransaction.entity';
 import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from './types/balanceTransaction.type';
 
@@ -9,7 +9,7 @@ export class BalanceTransactionService {
   constructor(
     @InjectRepository(BalanceTransaction, 'postgres')
     private readonly balanceTransactionRepository: Repository<BalanceTransaction>,
-  ) {}
+  ) { }
 
   async findTransactionByUserUid(userUid: string): Promise<BalanceTransaction | null> {
     return await this.balanceTransactionRepository.findOne({ where: { userUid } });
@@ -235,6 +235,27 @@ export class BalanceTransactionService {
       },
       data: totalEarnings,
     };
+  }
+
+  async hasTransactionInDateRange(
+    userUid: string,
+    reason: BalanceChangeReasonEnum,
+    startDate: Date,
+    endDate?: Date,
+  ): Promise<boolean> {
+    const where = {
+      userUid,
+      reason,
+      createdAt: MoreThanOrEqual(startDate),
+    };
+
+    if (endDate) {
+      where.createdAt = Between(startDate, endDate);
+    }
+
+    const count = await this.balanceTransactionRepository.count({ where });
+
+    return count > 0;
   }
 
   async getTotalEarnedByUserUidBetweenDates({

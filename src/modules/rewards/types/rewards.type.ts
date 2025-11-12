@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { DailyBonusLadderDto } from '../../dailyBonusLadder/dtos/DailyBonusLadder.dto';
 
 export class SevenDaysStreakProgressResponce {
   @ApiProperty()
@@ -18,6 +19,18 @@ export class ClaimSevenDaysStreakDto {
   claimedAmount: number;
 }
 
-export class DailyBonusLadderResponse {
+export class DailyBonusLadderAvailabilityResponse {
+  @ApiProperty()
+  isAvailable: boolean;
+  @ApiProperty()
+  hasCashedOutToday: boolean;
+}
 
+export class DailyBonusLadderResponse {
+  @ApiProperty()
+  dailyBonusLadder: DailyBonusLadderDto;
+  @ApiProperty()
+  isAvailable: boolean;
+  @ApiProperty()
+  hasCashedOutToday: boolean;
 }
