@@ -262,7 +262,7 @@ export class CashoutService {
     currencyCode?: string,
     manager?: EntityManager,
   ): Promise<{ cashout: Cashout, transactionId: string }> {
-    const amountInUSD = Number((amount / 1000 / exchangeRate).toFixed(2)) * 1000;
+    const amountInUSD = Number((amount / 1000 * exchangeRate).toFixed(2)) * 1000;
     await this.userService.checkBalance(uid, amountInUSD, manager);
 
     const products = await this.reloadlyService.findBrandByName(brandName, countryCode);
