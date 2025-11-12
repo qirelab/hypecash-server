@@ -1,11 +1,24 @@
-import { BadRequestException, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException, Body, Controller,
+  Get, Post, Query, Req, UseGuards, UsePipes, ValidationPipe,
+} from '@nestjs/common';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.guard';
 import { SevenDaysStreakService } from '../sevenDaysStreak/sevenDaysStreak.service';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
-import { BalanceChangeReasonEnum } from '../balanceTransaction/types/balanceTransaction.type';
+import {
+  BalanceChangeReasonEnum,
+  BalanceChangeTypeEnum,
+} from '../balanceTransaction/types/balanceTransaction.type';
 import { DailyBonusLadderService } from '../dailyBonusLadder/dailyBonusLadder.service';
-import { ClaimSevenDaysStreakDto, DailyBonusLadderResponse, SevenDaysStreakProgressResponce } from './types/rewards.type';
+import { UserService } from '../user/user.service';
+import {
+  ClaimSevenDaysStreakDto, DailyBonusLadderResponse,
+  SevenDaysStreakProgressResponce, ClaimDailyBonusLadderDto,
+  ClaimDailyBonusLadderResponse, DailyBonusLadderAction,
+} from './types/rewards.type';
 
 @Controller('rewards')
 export class RewardsController {
@@ -13,6 +26,9 @@ export class RewardsController {
     private readonly sevenDaysStreakService: SevenDaysStreakService,
     private readonly balanceTransactionService: BalanceTransactionService,
     private readonly dailyBonusLadderService: DailyBonusLadderService,
+    private readonly userService: UserService,
+    @InjectDataSource('postgres')
+    private dataSource: DataSource,
   ) { }
 
   @Get('/seven-days-streak')
@@ -69,6 +85,81 @@ export class RewardsController {
       isAvailable,
       hasCashedOutToday: hasClaimedToday,
     };
+  }
+
+  @Post('/daily-bonus-ladder/claim')
+  @UseGuards(FirebaseAuthGuard)
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @ApiOperation({ summary: 'Claim Daily Bonus Ladder reward' })
+  @ApiResponse({
+    status: 200,
+    description: 'Daily Bonus Ladder reward claimed',
+    type: ClaimDailyBonusLadderResponse,
+  })
+  async claimDailyBonusLadder(
+    @Req() req: ReqWithUser,
+    @Body() body: ClaimDailyBonusLadderDto,
+  ): Promise<ClaimDailyBonusLadderResponse> {
+    const { uid } = req.user;
+    const { action, amount } = body;
+    if (!Object.values(DailyBonusLadderAction).includes(action)) {
+      throw new BadRequestException('Invalid action. Must be "claim" or "double"');
+    }
+
+    if (!amount || amount <= 0) {
+      throw new BadRequestException('Amount must be greater than zero');
+    }
+
+    return await this.dataSource.manager.transaction(async (manager) => {
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      const endOfToday = new Date();
+      endOfToday.setHours(23, 59, 59, 999);
+
+      const hasClaimedToday = await this.balanceTransactionService.hasTransactionInDateRange(
+        uid,
+        BalanceChangeReasonEnum.DailyBonusLadder,
+        startOfToday,
+        endOfToday,
+      );
+
+      if (hasClaimedToday) {
+        throw new BadRequestException('You have already claimed the bonus today');
+      }
+
+      const baseReward = amount;
+      let finalReward = baseReward;
+
+      if (action === DailyBonusLadderAction.DoubleOrZero) {
+        const random = Math.random();
+        if (random <= 0.45) {
+          finalReward = baseReward * 2;
+        } else {
+          finalReward = 0;
+        }
+      }
+
+      if (finalReward > 0) {
+        await this.userService.increaseBalance(uid, finalReward, manager);
+      }
+
+      await this.balanceTransactionService.createTransaction(
+        {
+          userUid: uid,
+          amount: finalReward,
+          type: BalanceChangeTypeEnum.Credit,
+          reason: BalanceChangeReasonEnum.DailyBonusLadder,
+          reasonCustom: `Daily Bonus Ladder: ${action}`,
+        },
+        manager,
+      );
+
+      return {
+        rewardAmount: finalReward,
+        action,
+        isDoubled: action === DailyBonusLadderAction.DoubleOrZero && finalReward > 0,
+      };
+    });
   }
 
   @Post('/seven-days-streak')

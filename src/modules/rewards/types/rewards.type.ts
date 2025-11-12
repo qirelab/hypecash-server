@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum, IsNumber, IsPositive } from 'class-validator';
 import { DailyBonusLadderDto } from '../../dailyBonusLadder/dtos/DailyBonusLadder.dto';
+
+export enum DailyBonusLadderAction {
+  Claim = 'claim',
+  DoubleOrZero = 'double',
+}
 
 export class SevenDaysStreakProgressResponce {
   @ApiProperty()
@@ -33,4 +39,24 @@ export class DailyBonusLadderResponse {
   isAvailable: boolean;
   @ApiProperty()
   hasCashedOutToday: boolean;
+}
+
+export class ClaimDailyBonusLadderDto {
+  @ApiProperty({ enum: DailyBonusLadderAction })
+  @IsEnum(DailyBonusLadderAction)
+  action: DailyBonusLadderAction;
+
+  @ApiProperty()
+  @IsNumber()
+  @IsPositive()
+  amount: number;
+}
+
+export class ClaimDailyBonusLadderResponse {
+  @ApiProperty()
+  rewardAmount: number;
+  @ApiProperty({ enum: DailyBonusLadderAction })
+  action: DailyBonusLadderAction;
+  @ApiProperty()
+  isDoubled: boolean;
 }
