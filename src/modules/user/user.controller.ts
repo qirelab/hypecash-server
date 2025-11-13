@@ -163,13 +163,14 @@ export class UserController {
     const { uid } = req.user;
     const earning = await this.balanceTransactionService.getTotalEarnedByUserUid(uid);
     const last30days = await this.balanceTransactionService.getTotalEarnedByUserUidThirtyDaysAgo(uid);
+    const referralClaims = await this.balanceTransactionService.calculateReferralClaims(uid);
     const countCompletedOffers = await this.userOfferService.getCompletedUserOfferCountByUserUid(uid);
     const countUserReffer = await this.referralService.getCountReferredUsers(uid);
     return {
       earnings: {
         earning,
         last30days,
-        referral: 0,
+        referral: referralClaims,
       },
       countUserReffer,
       countCompletedOffers,

@@ -85,12 +85,23 @@ export class AffiliatesService {
     return leaderboardData;
   }
 
-  async getReferralsWithOffers(uid: string): Promise<UserReferredDto[]> {
+  async getReferralsWithOffers(
+    uid: string,
+    limit?: number,
+    offset?: number,
+  ): Promise<{
+    meta: { total: number; offset: number; limit: number };
+    data: UserReferredDto[];
+  }> {
     const referredUsersEarnedMoney = await this.referralEarningService.getReferralEarningsByReferrer(uid);
     const allReferredUsers = await this.referralService.findAllByReferrerUserUid(uid);
 
+    const total = allReferredUsers?.length || 0;
+    const parsedOffset = offset || 0;
+    const parsedLimit = limit && limit > 0 ? limit : total;
+    const paginatedReferredUsers = allReferredUsers?.slice(parsedOffset, parsedOffset + parsedLimit) || [];
     const referredUsersWithInfo: UserReferredDto[] = await Promise.all(
-      allReferredUsers.map(async ({ referredUserUid }) => {
+      paginatedReferredUsers.map(async ({ referredUserUid, createdAt }) => {
         const user = await this.userService.findOne(referredUserUid);
         const earnings = referredUsersEarnedMoney.find(e => e.referredUserUid === referredUserUid);
         const countCompletedOffers = await this.userOfferService.getCompletedUserOfferCountByUserUid(referredUserUid);
@@ -100,14 +111,23 @@ export class AffiliatesService {
           referredUserUid,
           user: {
             email: user?.email || 'Unknown',
+            name: user?.name || 'Unknown',
             avatarUrl: user?.avatarUrl || '',
             totalEarned: earnings?.totalEarnings || 0,
             countCompletedOffers: countCompletedOffers,
+            joinedAt: createdAt,
           },
         };
       }),
     );
 
-    return referredUsersWithInfo;
+    return {
+      meta: {
+        total,
+        offset: parsedOffset,
+        limit: parsedLimit,
+      },
+      data: referredUsersWithInfo,
+    };
   }
 }

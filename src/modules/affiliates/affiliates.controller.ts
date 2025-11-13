@@ -1,4 +1,8 @@
-import { Controller, Get, Inject, Post, Req, UseGuards, UseInterceptors, Query, NotFoundException, Param } from '@nestjs/common';
+import {
+  Controller, Get, Inject,
+  Post, Req, UseGuards, UseInterceptors,
+  Query, NotFoundException, Param, UsePipes, ValidationPipe,
+} from '@nestjs/common';
 import { CACHE_MANAGER, CacheInterceptor, CacheTTL } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
@@ -24,6 +28,7 @@ import {
   CacheInterceptorByUid, CacheInterceptorLeaderboardUser,
   CacheInterceptorReferredByUid,
 } from './CacheInterceptor/cacheInterceptor';
+import { QueryDto } from './dtos/Query.dto';
 
 @Controller('affiliates')
 export class AffiliatesController {
@@ -67,11 +72,19 @@ export class AffiliatesController {
   @UseGuards(FirebaseAuthGuard)
   @UseInterceptors(CacheInterceptorReferredByUid)
   @CacheTTL(10 * 60 * 1000)
+  @UsePipes(new ValidationPipe({ transform: true }))
   @ApiOperation({ summary: 'Get list of users referred by the current user' })
-  @ApiResponse({ status: 200, type: [UserReferredDto] })
-  async getUserAffiliates(@Req() req: ReqWithUser): Promise<UserReferredDto[]> {
+  @ApiResponse({ status: 200 })
+  async getUserAffiliates(
+    @Req() req: ReqWithUser,
+    @Query() query: QueryDto,
+  ): Promise<{
+    meta: { total: number; offset: number; limit: number };
+    data: UserReferredDto[];
+  }> {
     const { uid } = req.user;
-    return await this.affiliatesService.getReferralsWithOffers(uid);
+    const { limit, offset } = query;
+    return await this.affiliatesService.getReferralsWithOffers(uid, limit, offset);
   }
 
   @Get('leaderboard/:uid')
