@@ -211,6 +211,7 @@ export class BalanceTransactionService {
         'user.avatarUrl AS user_avatarUrl',
         'SUM(tx.amount) AS total',
       ])
+      .having('SUM(tx.amount) > 0')
       .orderBy('total', 'DESC')
       .offset(offset)
       .limit(limit)
@@ -235,6 +236,41 @@ export class BalanceTransactionService {
       },
       data: totalEarnings,
     };
+  }
+
+  async getUserPositionInLeaderboard(
+    userUid: string,
+    from?: Date,
+    to?: Date,
+  ): Promise<number> {
+    const userEarnings = await this.getTotalEarnedByUserUidBetweenDates({
+      userUid,
+      startDate: from || new Date(0),
+      endDate: to,
+      reasons: [BalanceChangeReasonEnum.TaskCompleted],
+    });
+
+    if (userEarnings <= 0) {
+      return 0;
+    }
+
+    const qb = this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select('tx.userUid', 'userUid')
+      .where('tx.type = :type', { type: BalanceChangeTypeEnum.Credit })
+      .andWhere('tx.reason = :reason', { reason: BalanceChangeReasonEnum.TaskCompleted })
+      .groupBy('tx.userUid')
+      .having('SUM(tx.amount) > :userEarnings', { userEarnings });
+
+    if (from) {
+      qb.andWhere('tx.createdAt >= :from', { from });
+    }
+    if (to) {
+      qb.andWhere('tx.createdAt <= :to', { to });
+    }
+
+    const usersAbove = await qb.getRawMany();
+    return usersAbove.length + 1;
   }
 
   async hasTransactionInDateRange(
