@@ -1,5 +1,4 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TaskModule } from '@/modules/task/task.module';
 import { UserModule } from '@/modules/user/user.module';
@@ -17,7 +16,7 @@ import { NotikIdsGuard } from './guards/notik-ids.guard';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Offer], 'postgres'),
-    forwardRef(() => UserModule), ScheduleModule.forRoot(),
+    forwardRef(() => UserModule),
     TaskModule, UserOfferModule, NotificationModule, UserTaskModule, SevenDaysStreakModule,
     BalanceTransactionModule, ReferralEarningModule, OfferCallbackTransactionModule],
   controllers: [OfferController],

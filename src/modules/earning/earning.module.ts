@@ -8,6 +8,8 @@ import { BalanceTransactionModule } from '@/modules/balanceTransaction/balanceTr
 import { UserOfferModule } from '../userOffer/userOffer.module';
 import { ReferralModule } from '../referral/referral.module';
 import { EarningController } from './earning.controller';
+import { EarningService } from './earning.service';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([Cashout], 'postgres'),
@@ -18,8 +20,8 @@ import { EarningController } from './earning.controller';
     UserOfferModule,
     ReferralModule,
   ],
-  providers: [],
+  providers: [EarningService],
   controllers: [EarningController],
-  exports: [],
+  exports: [EarningService],
 })
 export class EarningModule {}

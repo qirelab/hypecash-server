@@ -9,6 +9,7 @@ import { UserService } from '../user/user.service';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { ReferralService } from '../referral/referral.service';
 import { EarningStatistics } from './types/earning.type';
+import { EarningService } from './earning.service';
 
 @Controller('earnings')
 export class EarningController {
@@ -18,6 +19,7 @@ export class EarningController {
     private readonly userService: UserService,
     private readonly userOfferService: UserOfferService,
     private readonly referralService: ReferralService,
+    private readonly earningService: EarningService,
   ) { }
 
   @Get()
@@ -76,6 +78,13 @@ export class EarningController {
 
     const result = await this.balanceTransactionService.getTotalEarningsFromTasksCompleted(limit, offset, from, to);
 
+    const dataWithPrizes = result.data.map((item, index) => {
+      const position = index + 1;
+      return {
+        ...item,
+        prize: this.earningService.calculatePrize(position, daily),
+      };
+    });
     const userEarnings = await this.balanceTransactionService.getTotalEarnedByUserUidBetweenDates({
       userUid: uid,
       startDate: from,
@@ -90,6 +99,7 @@ export class EarningController {
 
     return {
       ...result,
+      data: dataWithPrizes,
       userStats: {
         totalEarnings: userEarnings,
         position: userPosition,
