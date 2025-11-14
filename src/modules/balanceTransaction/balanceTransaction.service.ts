@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, EntityManager, MoreThanOrEqual, Repository } from 'typeorm';
+import { Between, EntityManager, In, MoreThanOrEqual, Repository } from 'typeorm';
 import { BalanceTransaction } from './entities/balanceTransaction.entity';
 import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from './types/balanceTransaction.type';
 
@@ -394,5 +394,39 @@ export class BalanceTransactionService {
       balance: Number(r.balance),
       winsLast24h: Number(r.wins),
     }));
+  }
+
+  async getUserRewards(
+    userUid: string,
+    limit?: number,
+    offset?: number,
+  ): Promise<{
+    meta: { total: number; offset: number; limit: number };
+    data: BalanceTransaction[];
+  }> {
+    const where = {
+      userUid,
+      reason: In([
+        BalanceChangeReasonEnum.LeaderboardPrize,
+        BalanceChangeReasonEnum.DailyBonusLadder,
+        BalanceChangeReasonEnum.BonusCode,
+      ]),
+    };
+
+    const [rewards, total] = await this.balanceTransactionRepository.findAndCount({
+      where,
+      order: { createdAt: 'DESC' },
+      skip: offset || 0,
+      take: limit && limit > 0 ? limit : undefined,
+    });
+
+    return {
+      meta: {
+        total,
+        offset: offset || 0,
+        limit: limit && limit > 0 ? limit : total,
+      },
+      data: rewards,
+    };
   }
 }

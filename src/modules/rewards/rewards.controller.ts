@@ -14,6 +14,8 @@ import {
 } from '../balanceTransaction/types/balanceTransaction.type';
 import { DailyBonusLadderService } from '../dailyBonusLadder/dailyBonusLadder.service';
 import { UserService } from '../user/user.service';
+import { BalanceTransaction } from '../balanceTransaction/entities/balanceTransaction.entity';
+import { QueryDto } from '../review/dtos/Query.dto';
 import {
   ClaimSevenDaysStreakDto, DailyBonusLadderResponse,
   SevenDaysStreakProgressResponce, ClaimDailyBonusLadderDto,
@@ -30,6 +32,23 @@ export class RewardsController {
     @InjectDataSource('postgres')
     private dataSource: DataSource,
   ) { }
+
+  @Get()
+  @UseGuards(FirebaseAuthGuard)
+  @UsePipes(new ValidationPipe({ transform: true }))
+  @ApiOperation({ summary: 'Get user rewards with pagination' })
+  @ApiResponse({ status: 200, description: 'Returns paginated rewards list' })
+  async getRewards(
+    @Req() req: ReqWithUser,
+    @Query() query: QueryDto,
+  ): Promise<{
+    meta: { total: number; offset: number; limit: number };
+    data: BalanceTransaction[];
+  }> {
+    const { uid } = req.user;
+    const { limit, offset } = query;
+    return await this.balanceTransactionService.getUserRewards(uid, limit, offset);
+  }
 
   @Get('/seven-days-streak')
   @UseGuards(FirebaseAuthGuard)
