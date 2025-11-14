@@ -73,7 +73,7 @@ export class ReloadlyService {
         amount: 1,
       },
     });
-    return Number(res.data.senderAmount.toFixed(2));
+    return Number(res.data.senderAmount);
   }
 
   public async findBrandByName(name?: string, country?: string) {
