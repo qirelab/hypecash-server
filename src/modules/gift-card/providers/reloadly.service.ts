@@ -3,7 +3,6 @@ import axios, { AxiosInstance } from 'axios';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { AvailabilityMetodDto } from '../dtos/availability-metod.dto';
-import { ProductReloadlyResponse } from './dtos/product-reloadly';
 import { FindBrandByNameParams } from './dtos/find-by-name';
 
 @Injectable()
@@ -92,7 +91,7 @@ export class ReloadlyService {
     return products.map((p) => this.normalizeProductRaw(p));
   }
 
-  public pickBestProduct(products: Array<ProductReloadlyResponse>, desiredCurrency = 'USD', desiredAmount?: number) {
+  public pickBestProduct(products, desiredCurrency = 'USD', desiredAmount?: number) {
     if (!Array.isArray(products) || products.length === 0) return null;
     desiredCurrency = String(desiredCurrency ?? '').toUpperCase();
 
@@ -206,13 +205,25 @@ export class ReloadlyService {
       this.DEFAULT_BRANDS.map(async (brand) => {
         try {
           const products = await this.findBrandByName(brand, country);
-          const active = Array.isArray(products) && products.some((p: ProductReloadlyResponse) => {
-            const status = (p.status).toString().toUpperCase();
-            return status === 'ACTIVE';
-          });
-          results[brand] = active;
+          const activeProducts = Array.isArray(products)
+            ? products.filter((p) => {
+              const status = (p.status).toString().toUpperCase();
+              return status === 'ACTIVE';
+            })
+            : [];
+
+          if (activeProducts.length > 0) {
+            const firstProduct = activeProducts[0];
+            results[brand] = {
+              senderFee: firstProduct.senderFee ?? 0,
+              senderFeePercentage: firstProduct.senderFeePercentage ?? 0,
+            };
+          } else {
+            results[brand] = null;
+          }
         } catch (err) {
-          results[brand] = err ? false : true;
+          console.error('Could not fetch availability: ' + (err as Error).message);
+          results[brand] = null;
         }
       }),
     );
@@ -223,27 +234,30 @@ export class ReloadlyService {
 
   private normalizeProductRaw(p) {
     return {
-      id: p.id ?? p.productId ?? null,
       productId: p.productId ?? p.id ?? null,
-      name: p.name ?? p.productName ?? '',
+      productName: p.productName ?? p.name ?? '',
+      global: p.global ?? false,
       status: p.status ?? 'UNKNOWN',
-      denominationType: p.denominationType ?? p.raw?.denominationType ?? null,
-      fixedRecipientDenominations: p.fixedRecipientDenominations ?? p.raw?.fixedRecipientDenominations ?? null,
-      fixedSenderDenominations: p.fixedSenderDenominations ?? p.raw?.fixedSenderDenominations ?? null,
-      recipientCurrencyCode:
-        (p.recipientCurrencyCode ?? p.raw?.recipientCurrencyCode ?? p.raw?.currency ?? null)
-          ? String(p.recipientCurrencyCode ?? p.raw?.recipientCurrencyCode ?? p.raw?.currency).toUpperCase() : null,
-      senderCurrencyCode:
-        (p.senderCurrencyCode ?? p.raw?.senderCurrencyCode ?? null)
-          ? String(p.senderCurrencyCode ?? p.raw?.senderCurrencyCode).toUpperCase() : null,
-      minRecipientDenomination: p.minRecipientDenomination ?? p.raw?.minRecipientDenomination ?? null,
-      maxRecipientDenomination: p.maxRecipientDenomination ?? p.raw?.maxRecipientDenomination ?? null,
-      recipientCurrencyToSenderCurrencyExchangeRate: p.recipientCurrencyToSenderCurrencyExchangeRate
-        ?? p.raw?.recipientCurrencyToSenderCurrencyExchangeRate
-        ?? p.raw?.exchangeRate ?? null,
-      senderFee: p.senderFee ?? p.raw?.senderFee ?? null,
-      global: p.global ?? p.raw?.global ?? false,
-      raw: p.raw ?? p,
+      supportsPreOrder: p.supportsPreOrder ?? false,
+      senderFee: p.senderFee ?? 0,
+      senderFeePercentage: p.senderFeePercentage ?? 0,
+      discountPercentage: p.discountPercentage ?? 0,
+      denominationType: p.denominationType ?? null,
+      recipientCurrencyCode: p.recipientCurrencyCode ?? null,
+      minRecipientDenomination: p.minRecipientDenomination ?? null,
+      maxRecipientDenomination: p.maxRecipientDenomination ?? null,
+      senderCurrencyCode: p.senderCurrencyCode ?? null,
+      minSenderDenomination: p.minSenderDenomination ?? null,
+      maxSenderDenomination: p.maxSenderDenomination ?? null,
+      fixedRecipientDenominations: p.fixedRecipientDenominations ?? null,
+      fixedSenderDenominations: p.fixedSenderDenominations ?? null,
+      fixedRecipientToSenderDenominationsMap: p.fixedRecipientToSenderDenominationsMap ?? null,
+      metadata: p.metadata ?? {},
+      logoUrls: p.logoUrls ?? [],
+      brand: p.brand ?? null,
+      category: p.category ?? null,
+      country: p.country ?? null,
+      redeemInstruction: p.redeemInstruction ?? null,
     };
   }
 }

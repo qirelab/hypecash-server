@@ -132,14 +132,14 @@ export class CashoutController {
     @RealIP() ip: string,
   ): Promise<GiftCard> {
     const { uid } = req.user;
-    const { brandName, amount, exchangeRate, currencyCode } = body;
+    const { brandName, amount, amountInCurrency, exchangeRate, currencyCode } = body;
     const countryCode = geoip.lookup(ip)?.country || 'DE';
     return await this.dataSource.manager.transaction(async (manager) => {
       const { transactionId } = await this.cashoutService.purchaseGiftCard(
-        brandName, amount, uid, countryCode,
+        brandName, amount, amountInCurrency, uid, countryCode,
         exchangeRate, currencyCode,
         manager);
-      return await this.cashoutService.getGiftCardCodes(transactionId, uid, amount, currencyCode, manager);
+      return await this.cashoutService.getGiftCardCodes(transactionId, uid, amountInCurrency, currencyCode, manager);
     });
   }
 }

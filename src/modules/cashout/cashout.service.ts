@@ -256,21 +256,21 @@ export class CashoutService {
   async purchaseGiftCard(
     brandName: string,
     amount: number,
+    amountInCurrency: number,
     uid: string,
     countryCode?: string,
     exchangeRate?: number,
     currencyCode?: string,
     manager?: EntityManager,
   ): Promise<{ cashout: Cashout, transactionId: string }> {
-    const amountInUSD = Number((amount / 1000 * exchangeRate).toFixed(2)) * 1000;
-    await this.userService.checkBalance(uid, amountInUSD, manager);
+    await this.userService.checkBalance(uid, amount, manager);
 
     const products = await this.reloadlyService.findBrandByName(brandName, countryCode);
     if (!products || products.length === 0) {
       throw new NotFoundException(`No gift card found for brand: ${brandName}`);
     }
 
-    const product = this.reloadlyService.pickBestProduct(products, currencyCode, amount / 1000);
+    const product = this.reloadlyService.pickBestProduct(products, currencyCode, amountInCurrency / 1000);
     if (!product) {
       throw new NotFoundException(`No suitable product found for brand: ${brandName} with amount: ${amount}`);
     }
@@ -289,16 +289,16 @@ export class CashoutService {
       throw new NotFoundException('Transaction ID not found in order result');
     }
 
-    await this.userService.decreaseBalance(uid, amountInUSD, manager);
+    await this.userService.decreaseBalance(uid, amount, manager);
     await this.balanceTransactionService.createTransaction({
       userUid: uid,
-      amount: amountInUSD,
+      amount: amount,
       type: BalanceChangeTypeEnum.Debit,
       reason: BalanceChangeReasonEnum.Cashout,
     }, manager);
 
     const cashout = await this.create(uid, {
-      amount: amountInUSD,
+      amount: amount,
       method: `gift-card-${brandName}`,
       status: 'pending',
       email: user.email,
@@ -309,7 +309,7 @@ export class CashoutService {
     await this.giftCardService.create({
       userUid: user.uid,
       brandName,
-      amount: amount / 1000,
+      amount: amountInCurrency,
       cardNumber: null,
       pin: null,
       transactionId,

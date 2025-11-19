@@ -12,6 +12,11 @@ export class GiftCardPurchaseDto {
   @Min(1)
   amount: number;
 
+  @ApiProperty({ example: 50 })
+  @IsNumber()
+  @Min(1)
+  amountInCurrency: number;
+
   @ApiProperty({ example: 1 })
   @IsNumber()
   @IsNotEmpty()
