@@ -8,6 +8,7 @@ import { FirebaseAuthGuard, ReqWithUser } from '../auth/guards/firebase-auth.gua
 import { UserService } from '../user/user.service';
 import { UserOfferService } from '../userOffer/userOffer.service';
 import { ReferralService } from '../referral/referral.service';
+import { OfferStatusEnum } from '../userOffer/types/userOffer.type';
 import { EarningStatistics } from './types/earning.type';
 import { EarningService } from './earning.service';
 
@@ -114,7 +115,7 @@ export class EarningController {
   @ApiResponse({ status: 200 })
   async getLeaderboardEntry(@Param('uid') uid: string) {
     const user = await this.userService.findOne(uid);
-    const userOffers = await this.userOfferService.getUserEarningsOffers(uid);
+    const userOffers = await this.userOfferService.getUserEarningsOffers(uid, OfferStatusEnum.Completed);
 
     const totalEarnings = await this.balanceTransactionService.getTotalEarnedByUserUid(uid);
     const totalEarningsThirtyDaysAgo = await this.balanceTransactionService.getTotalEarnedByUserUidThirtyDaysAgo(uid);

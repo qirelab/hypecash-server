@@ -383,6 +383,7 @@ export class BalanceTransactionService {
       .addGroupBy('u.name')
       .addGroupBy('u.avatarUrl')
       .addGroupBy('u.balance')
+      .having('SUM(tx.amount) > 0')
       .orderBy('wins', 'DESC')
       .limit(3);
 

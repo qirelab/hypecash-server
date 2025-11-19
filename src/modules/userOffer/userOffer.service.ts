@@ -20,7 +20,7 @@ export class UserOfferService {
     @InjectRepository(UserOffer, 'postgres')
     private readonly userOfferRepository: Repository<UserOffer>,
     private readonly userTaskService: UserTaskService,
-  ) {}
+  ) { }
 
   async findByUserUidAndGameIdAndPartner(userUid: string, gameId: string, partner: string): Promise<UserOffer> {
     const userOffer = await this.userOfferRepository.findOne({
@@ -168,12 +168,17 @@ export class UserOfferService {
     limit?: number,
     offset?: number,
   ): Promise<PaginatedResponse<UserOfferEarnings>> {
-    const where: UserEarningsWhereConditions = { userUid };
+    const whereForTotal: UserEarningsWhereConditions = { userUid };
     if (status) {
-      where.status = status;
+      whereForTotal.status = status;
     }
-    const [UserEarnings, total] = await this.userOfferRepository.findAndCount({
-      where,
+    const total = await this.userOfferRepository.count({
+      where: whereForTotal,
+    });
+
+    const whereForData: UserEarningsWhereConditions = { userUid };
+    const UserEarnings = await this.userOfferRepository.find({
+      where: whereForData,
       take: limit,
       skip: offset,
       order: { createdAt: 'DESC' },
