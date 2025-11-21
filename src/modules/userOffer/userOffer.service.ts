@@ -96,6 +96,9 @@ export class UserOfferService {
       take: limit,
       skip: offset,
       relations: ['offer'],
+      order: {
+        createdAt: 'DESC',
+      },
     });
     return {
       meta: {

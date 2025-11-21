@@ -191,8 +191,6 @@ export class OfferService {
       query.andWhere('LOWER(offer.name) LIKE :search', { search: `%${search.toLowerCase()}%` });
     }
 
-    query.andWhere('offer.partner = :partner', { partner: 'Notik' });
-
     if (country) {
       query.andWhere(`(
     offer.countries IS NULL OR
