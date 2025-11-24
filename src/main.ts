@@ -21,6 +21,17 @@ async function bootstrap() {
   }));
   const expressApp = app.getHttpAdapter().getInstance();
   expressApp.set('trust proxy', true);
+
+  if (process.env.NODE_ENV === 'production') {
+    expressApp.use((req, res, next) => {
+      if (req.header('x-forwarded-proto') !== 'https') {
+        res.redirect(`https://${req.header('host')}${req.url}`);
+      } else {
+        next();
+      }
+    });
+  }
+
   app.setGlobalPrefix('api/v1');
   app.use('/public', express.static(join(__dirname, '..', 'public')));
   app.use(cookieParser());
