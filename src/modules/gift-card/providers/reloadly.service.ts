@@ -14,6 +14,7 @@ export class ReloadlyService {
   private readonly authHost = 'https://auth.reloadly.com';
   private axiosInstance: AxiosInstance;
   private token: { value: string; expiresAt: number } | null = null;
+  private tokenRefreshPromise: Promise<string> | null = null;
   private readonly DEFAULT_BRANDS = ['Visa', 'Google Play', 'App Store', 'Amazon'];
 
   constructor(@Inject(CACHE_MANAGER) private cacheManager: Cache) {
@@ -37,6 +38,33 @@ export class ReloadlyService {
       return this.token.value;
     }
 
+    if (this.tokenRefreshPromise) {
+      return this.tokenRefreshPromise;
+    }
+
+    this.tokenRefreshPromise = this.refreshToken();
+
+    try {
+      const token = await this.tokenRefreshPromise;
+      return token;
+    } catch (error) {
+      const now = Date.now();
+      if (this.token && this.token.expiresAt <= now) {
+        this.token = null;
+      }
+      throw error;
+    } finally {
+      this.tokenRefreshPromise = null;
+    }
+  }
+
+  private async refreshToken(): Promise<string> {
+    const now = Date.now();
+
+    if (this.token && this.token.expiresAt > now + 5000) {
+      return this.token.value;
+    }
+
     const url = `${this.authHost}/oauth/token`;
     const body = {
       client_id: this.clientId,
@@ -45,14 +73,20 @@ export class ReloadlyService {
       audience: this.baseHost,
     };
 
-    const res = await axios.post(url, body, {
-      headers: { 'Content-Type': 'application/json' },
-    });
+    try {
+      const res = await axios.post(url, body, {
+        headers: { 'Content-Type': 'application/json' },
+      });
 
-    const data = res.data;
-    const expiresAt = now + (data.expires_in ? data.expires_in * 1000 : 3600 * 1000);
-    this.token = { value: data.access_token, expiresAt };
-    return data.access_token;
+      const data = res.data;
+      const expiresAt = Date.now() + (data.expires_in ? data.expires_in * 1000 : 3600 * 1000);
+      this.token = { value: data.access_token, expiresAt };
+      return data.access_token;
+    } catch (error) {
+      // Логируем ошибку для отладки
+      console.error('Failed to refresh Reloadly token:', error);
+      throw error;
+    }
   }
 
   async getCountryInfo(countryCode: string): Promise<string> {
