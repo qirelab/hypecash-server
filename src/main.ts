@@ -24,17 +24,11 @@ async function bootstrap() {
 
   if (process.env.NODE_ENV === 'production') {
     expressApp.use((req, res, next) => {
-      const isSecure = req.secure ||
-        req.header('x-forwarded-proto') === 'https' ||
-        req.header('x-forwarded-proto') === 'HTTPS';
-
-      if (!isSecure) {
-        const host = req.header('host') || req.get('host');
-        if (host) {
-          return res.redirect(301, `https://${host}${req.originalUrl || req.url}`);
-        }
+      if (req.header('x-forwarded-proto') !== 'https') {
+        res.redirect(`https://${req.header('host')}${req.url}`);
+      } else {
+        next();
       }
-      next();
     });
   }
 
