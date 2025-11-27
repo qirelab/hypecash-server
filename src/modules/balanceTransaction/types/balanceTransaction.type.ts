@@ -7,6 +7,7 @@ export enum BalanceChangeReasonEnum {
   BonusCode = 'bonus_code',
   DailyBonusLadder = 'daily_bonus_ladder',
   LeaderboardPrize = 'leaderboard_prize',
+  SevenDaysStreak = 'seven_days_streak',
   Other = 'other',
 }
 

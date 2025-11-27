@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { sevenDaysRewardsMap } from '@/utils/utils';
+import { NotificationsGateway } from '@/notification/gateways/notification.gateway';
 import { BalanceTransactionService } from '../balanceTransaction/balanceTransaction.service';
 import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
 import { UserService } from '../user/user.service';
@@ -17,6 +18,7 @@ export class SevenDaysStreakService {
     private readonly streakRepository: Repository<SevenDaysStreak>,
     private readonly balanceTransactionService: BalanceTransactionService,
     private readonly userService: UserService,
+    private readonly notificationGateway: NotificationsGateway,
     @InjectDataSource('postgres')
     private dataSource: DataSource,
   ) { }
@@ -153,10 +155,14 @@ export class SevenDaysStreakService {
           userUid,
           amount: claimedAmount,
           type: BalanceChangeTypeEnum.Credit,
-          reason: BalanceChangeReasonEnum.RewardsClaim,
+          reason: BalanceChangeReasonEnum.SevenDaysStreak,
+          reasonCustom: 'Seven Days Streak',
         }, manager);
 
         await streakRepo.save({ ...progress, balance: 0 });
+
+        this.notificationGateway.sendUpdateBalance(userUid, balanceChanged);
+
         return claimedAmount;
       }
       return 0;

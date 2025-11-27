@@ -411,6 +411,8 @@ export class BalanceTransactionService {
         BalanceChangeReasonEnum.LeaderboardPrize,
         BalanceChangeReasonEnum.DailyBonusLadder,
         BalanceChangeReasonEnum.BonusCode,
+        BalanceChangeReasonEnum.SevenDaysStreak,
+        BalanceChangeReasonEnum.RewardsClaim,
       ]),
     };
 
