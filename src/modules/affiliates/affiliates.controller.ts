@@ -53,16 +53,23 @@ export class AffiliatesController {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     const user = await this.userService.findOne(uid);
-    const last30days = await this.referralEarningService.calculateReferralEarnings(uid, thirtyDaysAgo);
-    const total = await this.referralEarningService.calculateReferralEarnings(uid);
-    await this.affiliatesService.checkTier(uid, user.tier, total, last30days);
+    const last30daysEarned = await this.referralEarningService.calculateReferralEarnings(uid, thirtyDaysAgo);
+    const totalEarned = await this.referralEarningService.calculateReferralEarnings(uid);
+    const totalClaimed = await this.balanceTransactionService.calculateReferralClaims(uid);
+    const last30daysClaimed = await this.balanceTransactionService.calculateReferralClaimsBetweenDates(
+      uid,
+      thirtyDaysAgo,
+    );
+    await this.affiliatesService.checkTier(uid, user.tier, totalEarned, last30daysEarned);
     const commission = await this.affiliatesService.getCommisionReferrerUserUid(uid);
+    const commissionLast30days = await this.affiliatesService.getCommisionReferrerUserUidLast30Days(uid);
     const countUserReffer = await this.referralService.getCountReferredUsers(uid);
     return {
       earnings: {
-        total: total < 0 ? 0 : total,
+        total: totalClaimed < 0 ? 0 : totalClaimed,
         commission,
-        last30days: last30days < 0 ? 0 : last30days,
+        last30days: last30daysClaimed < 0 ? 0 : last30daysClaimed,
+        commissionLast30days,
       },
       countUserReffer,
     };

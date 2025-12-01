@@ -31,6 +31,21 @@ export class AffiliatesService {
     return totalUnclaimed < 0 ? 0 : totalUnclaimed;
   }
 
+  async getCommisionReferrerUserUidLast30Days(referrerUserUid: string): Promise<number> {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    thirtyDaysAgo.setHours(0, 0, 0, 0);
+
+    const lastDateClaim = await this.balanceTransactionService.findLastAffiliateClaimDate(referrerUserUid);
+    const startDate = lastDateClaim && lastDateClaim > thirtyDaysAgo ? lastDateClaim : thirtyDaysAgo;
+
+    const totalUnclaimed = await this.referralEarningService.calculateReferralEarnings(
+      referrerUserUid,
+      startDate,
+    );
+    return totalUnclaimed < 0 ? 0 : totalUnclaimed;
+  }
+
   async checkTier(
     uid: string,
     currentTier: number,

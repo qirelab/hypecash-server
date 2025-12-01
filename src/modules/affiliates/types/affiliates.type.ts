@@ -7,6 +7,8 @@ export class UserAffiliatesStatsEarningsDto {
   commission: number;
   @ApiProperty()
   last30days: number;
+  @ApiProperty()
+  commissionLast30days: number;
 }
 
 export class UserAffiliatesStatsDto {

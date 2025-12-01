@@ -158,7 +158,7 @@ export class UserOfferService {
     const count = await this.userOfferRepository.count({
       where: {
         userUid,
-        status: In(['expired', 'completed']),
+        status: In(['completed']),
       },
     });
 
@@ -173,15 +173,13 @@ export class UserOfferService {
   ): Promise<PaginatedResponse<UserOfferEarnings>> {
     const whereForTotal: UserEarningsWhereConditions = { userUid };
     if (status) {
-      whereForTotal.status = status;
+      whereForTotal.status = status as OfferStatusEnum;
     }
     const total = await this.userOfferRepository.count({
       where: whereForTotal,
     });
-
-    const whereForData: UserEarningsWhereConditions = { userUid };
     const UserEarnings = await this.userOfferRepository.find({
-      where: whereForData,
+      where: whereForTotal,
       take: limit,
       skip: offset,
       order: { createdAt: 'DESC' },

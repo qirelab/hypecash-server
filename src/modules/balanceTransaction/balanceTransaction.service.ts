@@ -141,6 +141,36 @@ export class BalanceTransactionService {
     return Number(result?.total) || 0;
   }
 
+  async calculateReferralClaimsBetweenDates(
+    userUid: string,
+    startDate: Date,
+    endDate?: Date,
+  ): Promise<number> {
+    const qb = this.balanceTransactionRepository
+      .createQueryBuilder('tx')
+      .select(
+        `SUM(
+        CASE
+          WHEN tx.type = :credit THEN tx.amount
+          ELSE -tx.amount
+        END
+      )`,
+        'total',
+      )
+      .where('tx.userUid = :userUid', { userUid })
+      .andWhere('tx.reason = :reason', { reason: BalanceChangeReasonEnum.AffiliatesClaim })
+      .andWhere('tx.createdAt >= :startDate', { startDate })
+      .setParameter('credit', BalanceChangeTypeEnum.Credit);
+
+    if (endDate) {
+      qb.andWhere('tx.createdAt <= :endDate', { endDate });
+    }
+
+    const result = await qb.getRawOne();
+
+    return Number(result?.total) || 0;
+  }
+
   async getEarningsYesterday(): Promise<number> {
     const now = new Date();
     const yesterdayStart = new Date(now);
