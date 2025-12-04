@@ -15,13 +15,13 @@ export class EarningService {
 
   calculatePrize(position: number, daily: boolean): number {
     if (position === 1) {
-      return daily ? 50000 : 500000;
+      return daily ? 25000 : 250000;
     } else if (position === 2) {
-      return daily ? 35000 : 350000;
-    } else if (position === 3) {
       return daily ? 17500 : 175000;
+    } else if (position === 3) {
+      return daily ? 8750 : 87500;
     } else {
-      const prize = (daily ? 52100 : 521000) * Math.pow(position, -0.92);
+      const prize = (daily ? 26050 : 260500) * Math.pow(position, -0.92);
       return prize >= 100000 ? Math.round(prize / 10) * 10 : Math.round(prize);
     }
   }
