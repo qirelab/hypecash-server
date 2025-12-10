@@ -124,11 +124,21 @@ export class AuthService {
     return await admin.auth().generateEmailVerificationLink(email, actionCodeSettings);
   }
 
-  async generatePasswordResetLink(email: string): Promise<string> {
+  async generatePasswordResetLink(email: string, locale?: string): Promise<string> {
+    const baseUrl = process.env.CLIENT_URI.split(',')[0];
     const actionCodeSettings = {
-      url: process.env.CLIENT_URI.split(',')[0],
+      url: locale ? `${baseUrl}/${locale}` : baseUrl,
     };
-    return await admin.auth().generatePasswordResetLink(email, actionCodeSettings);
+    let link = await admin.auth().generatePasswordResetLink(email, actionCodeSettings);
+
+    if (locale) {
+      const url = new URL(link);
+      url.pathname = `/${locale}${url.pathname}`;
+      url.searchParams.delete('lang');
+      link = url.toString();
+    }
+
+    return link;
   }
 
   async checkCaptchaToken(token: string): Promise<void> {
