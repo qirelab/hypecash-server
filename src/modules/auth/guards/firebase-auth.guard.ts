@@ -17,7 +17,9 @@ export class FirebaseAuthGuard implements CanActivate {
     const response = context.switchToHttp().getResponse<Response>();
     const sessionCookie = request.cookies.session as string | undefined | null;
 
-    if (!sessionCookie) return false;
+    if (!sessionCookie) {
+      throw new UnauthorizedException('Session cookie is missing');
+    }
 
     try {
       const decodedClaims = await admin.auth().verifySessionCookie(sessionCookie, true);
@@ -28,7 +30,7 @@ export class FirebaseAuthGuard implements CanActivate {
           sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
           domain: process.env.NODE_ENV === 'production' ? '.hypecash.com' : undefined,
         });
-        return false;
+        throw new UnauthorizedException('Invalid session token');
       }
 
       request.user = {
@@ -45,7 +47,10 @@ export class FirebaseAuthGuard implements CanActivate {
         sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         domain: process.env.NODE_ENV === 'production' ? '.hypecash.com' : undefined,
       });
-      return false;
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+      throw new UnauthorizedException('Session token expired or invalid');
     }
   }
 }
@@ -70,7 +75,8 @@ export class FirebaseAuthGuardMe implements CanActivate {
           sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
           domain: process.env.NODE_ENV === 'production' ? '.hypecash.com' : undefined,
         });
-        return false;
+        request.user = null;
+        return true;
       }
 
       request.user = {
@@ -87,7 +93,9 @@ export class FirebaseAuthGuardMe implements CanActivate {
         sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         domain: process.env.NODE_ENV === 'production' ? '.hypecash.com' : undefined,
       });
-      return false;
+      // Для /me эндпоинта просто устанавливаем user в null вместо выбрасывания исключения
+      request.user = null;
+      return true;
     }
   }
 }
