@@ -2,9 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   Controller, Get, NotFoundException, Param, Query,
-  Req, Res, UseGuards, UsePipes, ValidationPipe,
+  Req, Res, UseGuards, UseInterceptors, UsePipes, ValidationPipe,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { CacheTTL } from '@nestjs/cache-manager';
 import { RealIP } from 'nestjs-real-ip';
 import { type Response } from 'express';
 import { DataSource } from 'typeorm';
@@ -25,6 +26,7 @@ import { NotikCallbackQuery } from './dtos/NotikCallBackQueryOffer.dto';
 // import { CallBackGuard } from './guards/firebase-auth.guard';
 // import { NotikIdsGuard } from './guards/notik-ids.guard';
 import { CallBackGuard } from './guards/firebase-auth.guard';
+import { CacheByLocationInterceptor } from './interceptors/cache-by-location.interceptor';
 
 @Controller('offers')
 export class OfferController {
@@ -39,6 +41,8 @@ export class OfferController {
   ) { }
 
   @Get()
+  @UseInterceptors(CacheByLocationInterceptor)
+  @CacheTTL(3600)
   @ApiOperation({ summary: 'Get all offers' })
   @ApiResponse({ status: 200, description: 'List of offers' })
   async getOffers(
