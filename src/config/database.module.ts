@@ -6,6 +6,8 @@ import { User } from '@/modules/user/entities/user.entity';
 import { UserOffer } from '@/modules/userOffer/entities/userOffer.entity';
 import { Referral } from '@/modules/referral/entities/referral.entity';
 import { ReferralEarning } from '@/modules/referralEarning/entities/referralEarning.entity';
+import { ReferralCommissionWithdrawal } from '@/modules/referralEarning/entities/referralCommissionWithdrawal.entity';
+import { ReferralEarningLink } from '@/modules/referralEarning/entities/referralEarningLink.entity';
 import { BalanceTransaction } from '@/modules/balanceTransaction/entities/balanceTransaction.entity';
 import { Offer } from '@/modules/offer/entities/offer.entity';
 import { Cashout } from '@/modules/cashout/entities/cashout.entity';
@@ -34,7 +36,7 @@ import { BonusCodeUsage } from '@/modules/bonus-code/entities/bonus-code-usage.e
           entities: [
             User, RequestsLogs, Referral, Review,
             BalanceTransaction, Offer, Task, Cashout, UserOffer,
-            UserTask, ReferralEarning, OfferCallbackTransaction,
+            UserTask, ReferralEarning, ReferralCommissionWithdrawal, ReferralEarningLink, OfferCallbackTransaction,
             BonusCode, BonusCodeUsage,
           ],
         };

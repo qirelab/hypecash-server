@@ -56,20 +56,15 @@ export class AffiliatesController {
     const last30daysEarned = await this.referralEarningService.calculateReferralEarnings(uid, thirtyDaysAgo);
     const totalEarned = await this.referralEarningService.calculateReferralEarnings(uid);
     const totalClaimed = await this.balanceTransactionService.calculateReferralClaims(uid);
-    const last30daysClaimed = await this.balanceTransactionService.calculateReferralClaimsBetweenDates(
-      uid,
-      thirtyDaysAgo,
-    );
     await this.affiliatesService.checkTier(uid, user.tier, totalEarned, last30daysEarned);
-    const commission = await this.affiliatesService.getCommisionReferrerUserUid(uid);
-    const commissionLast30days = await this.affiliatesService.getCommisionReferrerUserUidLast30Days(uid);
+    const updatedUser = await this.userService.findOne(uid);
+    const commission = await this.affiliatesService.getCommisionReferrerUserUid(uid, updatedUser.tier);
     const countUserReffer = await this.referralService.getCountReferredUsers(uid);
     return {
       earnings: {
         total: totalClaimed < 0 ? 0 : totalClaimed,
         commission,
-        last30days: last30daysClaimed < 0 ? 0 : last30daysClaimed,
-        commissionLast30days,
+        last30days: last30daysEarned < 0 ? 0 : last30daysEarned,
       },
       countUserReffer,
     };
@@ -91,7 +86,8 @@ export class AffiliatesController {
   }> {
     const { uid } = req.user;
     const { limit, offset } = query;
-    return await this.affiliatesService.getReferralsWithOffers(uid, limit, offset);
+    const user = await this.userService.findOne(uid);
+    return await this.affiliatesService.getReferralsWithOffers(uid, user.tier, limit, offset);
   }
 
   @Get('leaderboard/:uid')
@@ -171,9 +167,9 @@ export class AffiliatesController {
   @ApiResponse({ status: 200, type: ClaimReferralDto })
   async claimReferralMoney(@Req() req: ReqWithUser): Promise<ClaimReferralDto> {
     const { uid } = req.user;
-    const commission = await this.affiliatesService.getCommisionReferrerUserUid(uid);
     const user = await this.userService.findOne(uid);
-    const claimedAmount = await this.affiliatesService.handleClaimMoney(uid, user.tier, commission);
+    const commissionAvailable = await this.affiliatesService.getCommisionReferrerUserUid(uid, user.tier);
+    const claimedAmount = await this.affiliatesService.handleClaimMoney(uid, user.tier, commissionAvailable);
     await this.cacheManager.del(`affiliates-stats-${uid}`);
     return {
       claimedAmount,

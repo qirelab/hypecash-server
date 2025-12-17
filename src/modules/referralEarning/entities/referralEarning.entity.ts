@@ -27,6 +27,9 @@ export class ReferralEarning {
   @Column('numeric')
   amount: number;
 
+  @Column({ type: 'boolean', default: false })
+  isWithdrawn: boolean;
+
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;
 }

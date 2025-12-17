@@ -7,8 +7,6 @@ export class UserAffiliatesStatsEarningsDto {
   commission: number;
   @ApiProperty()
   last30days: number;
-  @ApiProperty()
-  commissionLast30days: number;
 }
 
 export class UserAffiliatesStatsDto {
@@ -27,6 +25,12 @@ export class UserReferredInfoDto {
   avatarUrl: string;
   @ApiProperty()
   totalEarned: number;
+  @ApiProperty()
+  commissionPaid: number;
+  @ApiProperty()
+  commissionPending: number;
+  @ApiProperty()
+  totalCommission: number;
   @ApiProperty()
   countCompletedOffers: number;
   @ApiProperty()
