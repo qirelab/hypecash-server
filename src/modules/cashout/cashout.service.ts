@@ -348,7 +348,7 @@ export class CashoutService {
           await this.emailService.sendGiftCardEmail(
             cashout.email,
             cashout.method.replace('gift-card-', ''),
-            Number(amount / 1000),
+            Number(amount),
             firstCard.cardNumber,
             firstCard.pinCode,
             cashout.user?.name || cashout.email,
