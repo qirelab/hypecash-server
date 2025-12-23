@@ -126,7 +126,6 @@ export class ReferralEarningService {
       .getRawMany<{ createAt: Date; amount: string }>();
     return rawRows.map(row => {
       const date = new Date(row.createAt);
-      date.setDate(date.getDate() + 1);
       return {
         createAt: date,
         amount: Number(row.amount),
