@@ -6,10 +6,10 @@ export class ReferralEarning {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'referred_user_uid' })
+  @Column()
   referredUserUid: string;
 
-  @Column({ name: 'referrer_user_uid' })
+  @Column()
   referrerUserUid: string;
 
   @Column({ type: 'varchar' })
@@ -18,18 +18,18 @@ export class ReferralEarning {
   @Column({ type: 'varchar' })
   reason: BalanceChangeReasonEnum;
 
-  @Column({ type: 'text', nullable: true, name: 'reason_custom' })
+  @Column({ type: 'text', nullable: true })
   reasonCustom?: string;
 
-  @Column({ nullable: true, name: 'related_entity_id' })
+  @Column({ nullable: true })
   relatedEntityId?: string;
 
   @Column('numeric')
   amount: number;
 
-  @Column({ type: 'boolean', default: false, name: 'is_withdrawn' })
+  @Column({ type: 'boolean', default: false })
   isWithdrawn: boolean;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', name: 'created_at' })
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;
 }
