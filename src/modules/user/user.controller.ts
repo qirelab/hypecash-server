@@ -98,12 +98,14 @@ export class UserController {
     if (!check) {
       throw new BadRequestException('Please wait a minute before attempting this action again');
     }
-    const { email } = body;
+    const { email, locale } = body;
+    console.log(locale);
     const user = await this.userService.findOneByEmail(email);
     if (!user) {
       throw new BadRequestException('Email does not exist');
     }
-    const verificationLink = await this.authService.generatePasswordResetLink(email);
+    const verificationLink = await this.authService.generatePasswordResetLink(email, locale);
+    console.log(verificationLink);
     await this.emailService.sendResetPasswordEmail(email, verificationLink, user.name);
     return { message: 'Reset password email sent' };
   }
@@ -163,13 +165,14 @@ export class UserController {
     const { uid } = req.user;
     const earning = await this.balanceTransactionService.getTotalEarnedByUserUid(uid);
     const last30days = await this.balanceTransactionService.getTotalEarnedByUserUidThirtyDaysAgo(uid);
+    const referralClaims = await this.balanceTransactionService.calculateReferralClaims(uid);
     const countCompletedOffers = await this.userOfferService.getCompletedUserOfferCountByUserUid(uid);
     const countUserReffer = await this.referralService.getCountReferredUsers(uid);
     return {
       earnings: {
         earning,
         last30days,
-        referral: 0,
+        referral: referralClaims,
       },
       countUserReffer,
       countCompletedOffers,

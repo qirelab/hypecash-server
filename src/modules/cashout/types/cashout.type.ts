@@ -14,3 +14,15 @@ export class CashoutWithUser {
   @ApiProperty()
   avatarUrl: string;
 }
+interface UserSummary {
+  id: number;
+  uid: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+}
+
+export interface UserTaskEarningsWithUser {
+  user: UserSummary;
+  total: number;
+}

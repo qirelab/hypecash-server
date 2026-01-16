@@ -11,6 +11,7 @@ import { TaskService } from '../task/task.service';
 import { UserTaskStatusEnum } from '../userTask/type/userTask.type';
 import { BalanceChangeReasonEnum, BalanceChangeTypeEnum } from '../balanceTransaction/types/balanceTransaction.type';
 import { OfferStatusEnum } from '../userOffer/types/userOffer.type';
+import { SevenDaysStreakService } from '../sevenDaysStreak/sevenDaysStreak.service';
 import { Offer } from './entities/offer.entity';
 import { FindAllParams } from './dtos/FindAllParams.dto';
 import { OfferMainInfo } from './types/offer.type';
@@ -26,10 +27,13 @@ export class OfferService {
     private readonly userService: UserService,
     private readonly referralEarningService: ReferralEarningService,
     private readonly taskService: TaskService,
+    private readonly sevenDaysStreakService: SevenDaysStreakService,
     @InjectDataSource('postgres')
     private dataSource: DataSource,
   ) { }
   private isFetching = false;
+  private isFetchingNotik = false;
+  private pageLimit = 1;
 
   async changeStatusToExpiredByGameId(gameIds: string[], partner: string): Promise<void> {
     const offersToExpire = await this.offerRepository.find({
@@ -82,16 +86,26 @@ export class OfferService {
         manager,
       );
 
-      await this.referralEarningService.findReferrerAndCreateReferralEarning({
-        referredUserUid: userUid,
-        amount,
-        type,
-        reason,
-        relatedEntityId,
-        reasonCustom,
-      },
-      manager,
-      );
+      try {
+        await this.referralEarningService.findReferrerAndCreateReferralEarning({
+          referredUserUid: userUid,
+          amount,
+          type,
+          reason,
+          relatedEntityId,
+          reasonCustom,
+        },
+        manager,
+        );
+      } catch (err) {
+        console.error(`Failed to create referral Earning for user ${userUid}:`, err?.message ?? err);
+      }
+
+      try {
+        await this.sevenDaysStreakService.checkAndMarkCompleted(userUid, manager);
+      } catch (err) {
+        console.error(`Failed to update streak for user ${userUid}:`, err?.message ?? err);
+      }
     };
 
     if (manager) {
@@ -301,7 +315,7 @@ export class OfferService {
         requirements: requirements,
         partner: 'Bitlabs',
         countries: geo_targeting.countries.map(country => country.country_code),
-        status: 'active',
+        status: OfferStatusEnum.Active,
         tasks: events.map(({ id: taskId, name, points = 0 }, index) => ({
           taskId: taskId,
           price: Number(points),
@@ -323,6 +337,106 @@ export class OfferService {
       this.isFetching = false;
     }
   }
+
+  @Cron(CronExpression.EVERY_2_HOURS)
+  async fetchAndSaveOffersFromNotikAPI(): Promise<void> {
+    if (this.isFetchingNotik) {
+      return;
+    }
+    try {
+      this.isFetchingNotik = true;
+      const baseUrl =
+        `${process.env.NOTIK_URL}?api_key=${process.env.NOTIK_API_KEY}
+        &pub_id=${process.env.NOTIK_PUB_ID}
+        &app_id=${process.env.NOTIK_APP_ID}
+        &page=${this.pageLimit}`;
+
+      let url: string | null = baseUrl;
+      let allOffers = [];
+      let pageCount = 0;
+
+      while (url && pageCount < this.pageLimit) {
+        const response = await fetch(url);
+        const data = await response.json();
+
+        const offers = data.offers?.data;
+        if (!Array.isArray(offers)) {
+          throw new Error('Unexpected Notik response: offers.data is not an array');
+        }
+
+        allOffers = [...allOffers, ...offers];
+        url = data.offers?.next_page_url ?? null;
+        pageCount++;
+      }
+
+      const transformedOffers = allOffers
+        .filter(({ events }) => Array.isArray(events) && events.length > 0)
+        .map(({
+          offer_id,
+          name,
+          image_url,
+          click_url,
+          country_code = [],
+          os = [],
+          description1 = '',
+          description2 = '',
+          payout = 0,
+          events = [],
+          categories = [],
+        }) => {
+          const allTargets = [...os].map((v) => String(v).toLowerCase());
+          const hasAll = allTargets.includes('all');
+          const isOther = Array.isArray(categories) &&
+            categories.some(cat => String(cat).toLowerCase() === 'cpc');
+
+          return {
+            gameId: String(offer_id),
+            name,
+            price: Number((payout * 1000).toFixed(2)),
+            image: image_url,
+            description: description2 ? description2 : description1,
+            isAndroid: hasAll || allTargets.includes('android'),
+            isIos: hasAll || allTargets.includes('ios'),
+            isDesktop: hasAll || allTargets.some(v =>
+              ['windows', 'mac os x', 'macos', 'linux', 'desktop'].includes(v),
+            ),
+            type: isOther ? 'other' : 'game',
+            gameUrl: click_url,
+            requirements: description1,
+            partner: 'Notik',
+            countries:
+              !country_code?.length || (country_code.length === 1 && String(country_code[0]).toLowerCase() === 'all')
+                ? []
+                : country_code.filter(c => String(c).toLowerCase() !== 'all'),
+            status: OfferStatusEnum.Active,
+            tasks: events.map(({ id, name, payout }, index) => ({
+              taskId: String(id),
+              price: Number((payout * 1000).toFixed(2)),
+              description: String(name)
+                .replace(/^[A-Za-zА-Яа-я]{2}_/, '')
+                .replace(/_/g, ' ')
+                .trim(),
+              position: index,
+            })),
+          };
+        });
+
+      const receivedGameIds = transformedOffers.map(offer => offer.gameId);
+
+      await this.changeStatusToExpiredByGameId(receivedGameIds, 'Notik');
+
+      for (const offerData of transformedOffers) {
+        await this.createOrUpdate(offerData);
+      }
+
+    } catch (error) {
+      console.log(error);
+      throw new Error('Error when receiving and saving Notik offers: ' + error.message);
+    } finally {
+      this.isFetchingNotik = false;
+    }
+  }
+
 
   @Cron(CronExpression.EVERY_5_HOURS)
   async calculatePopularity(): Promise<void> {

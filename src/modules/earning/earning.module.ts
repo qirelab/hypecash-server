@@ -5,7 +5,10 @@ import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 import { UserModule } from '@/modules/user/user.module';
 import { NotificationModule } from '@/notification/notification.module';
 import { BalanceTransactionModule } from '@/modules/balanceTransaction/balanceTransaction.module';
+import { UserOfferModule } from '../userOffer/userOffer.module';
+import { ReferralModule } from '../referral/referral.module';
 import { EarningController } from './earning.controller';
+import { EarningService } from './earning.service';
 
 @Module({
   imports: [
@@ -14,9 +17,11 @@ import { EarningController } from './earning.controller';
     forwardRef(() => CashoutModule),
     NotificationModule,
     BalanceTransactionModule,
+    UserOfferModule,
+    ReferralModule,
   ],
-  providers: [],
+  providers: [EarningService],
   controllers: [EarningController],
-  exports: [],
+  exports: [EarningService],
 })
-export class EarningModule { }
+export class EarningModule {}

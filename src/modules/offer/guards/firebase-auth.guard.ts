@@ -9,9 +9,8 @@ export class CallBackGuard implements CanActivate {
   public async canActivate(context: ExecutionContext): Promise<boolean> {
     try {
       // must deleted, only for test
-      const isProd = this.configService.get<string>('NODE_ENV') === 'production';
       const isFeatureXEnable = this.configService.get<string>('FEATURE_X_ENABLED') === 'true';
-      if(!isProd && isFeatureXEnable) {
+      if (isFeatureXEnable) {
         return true;
       }
       /////////

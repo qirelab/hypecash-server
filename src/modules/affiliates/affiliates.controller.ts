@@ -1,4 +1,8 @@
-import { Controller, Get, Inject, Post, Req, UseGuards, UseInterceptors, Query, NotFoundException, Param } from '@nestjs/common';
+import {
+  Controller, Get, Inject,
+  Post, Req, UseGuards, UseInterceptors,
+  Query, NotFoundException, Param, UsePipes, ValidationPipe,
+} from '@nestjs/common';
 import { CACHE_MANAGER, CacheInterceptor, CacheTTL } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
@@ -24,6 +28,7 @@ import {
   CacheInterceptorByUid, CacheInterceptorLeaderboardUser,
   CacheInterceptorReferredByUid,
 } from './CacheInterceptor/cacheInterceptor';
+import { QueryDto } from './dtos/Query.dto';
 
 @Controller('affiliates')
 export class AffiliatesController {
@@ -48,16 +53,18 @@ export class AffiliatesController {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     const user = await this.userService.findOne(uid);
-    const last30days = await this.referralEarningService.calculateReferralEarnings(uid, thirtyDaysAgo);
-    const total = await this.referralEarningService.calculateReferralEarnings(uid);
-    await this.affiliatesService.checkTier(uid, user.tier, total, last30days);
-    const commission = await this.affiliatesService.getCommisionReferrerUserUid(uid);
+    const last30daysEarned = await this.referralEarningService.calculateReferralEarnings(uid, thirtyDaysAgo);
+    const totalEarned = await this.referralEarningService.calculateReferralEarnings(uid);
+    const totalClaimed = await this.balanceTransactionService.calculateReferralClaims(uid);
+    await this.affiliatesService.checkTier(uid, user.tier, totalEarned, last30daysEarned);
+    const updatedUser = await this.userService.findOne(uid);
+    const commission = await this.affiliatesService.getCommisionReferrerUserUid(uid, updatedUser.tier);
     const countUserReffer = await this.referralService.getCountReferredUsers(uid);
     return {
       earnings: {
-        total: total < 0 ? 0 : total,
+        total: totalClaimed < 0 ? 0 : totalClaimed,
         commission,
-        last30days: last30days < 0 ? 0 : last30days,
+        last30days: last30daysEarned < 0 ? 0 : last30daysEarned,
       },
       countUserReffer,
     };
@@ -67,11 +74,20 @@ export class AffiliatesController {
   @UseGuards(FirebaseAuthGuard)
   @UseInterceptors(CacheInterceptorReferredByUid)
   @CacheTTL(10 * 60 * 1000)
+  @UsePipes(new ValidationPipe({ transform: true }))
   @ApiOperation({ summary: 'Get list of users referred by the current user' })
-  @ApiResponse({ status: 200, type: [UserReferredDto] })
-  async getUserAffiliates(@Req() req: ReqWithUser): Promise<UserReferredDto[]> {
+  @ApiResponse({ status: 200 })
+  async getUserAffiliates(
+    @Req() req: ReqWithUser,
+    @Query() query: QueryDto,
+  ): Promise<{
+    meta: { total: number; offset: number; limit: number };
+    data: UserReferredDto[];
+  }> {
     const { uid } = req.user;
-    return await this.affiliatesService.getReferralsWithOffers(uid);
+    const { limit, offset } = query;
+    const user = await this.userService.findOne(uid);
+    return await this.affiliatesService.getReferralsWithOffers(uid, user.tier, limit, offset);
   }
 
   @Get('leaderboard/:uid')
@@ -151,9 +167,9 @@ export class AffiliatesController {
   @ApiResponse({ status: 200, type: ClaimReferralDto })
   async claimReferralMoney(@Req() req: ReqWithUser): Promise<ClaimReferralDto> {
     const { uid } = req.user;
-    const commission = await this.affiliatesService.getCommisionReferrerUserUid(uid);
     const user = await this.userService.findOne(uid);
-    const claimedAmount = await this.affiliatesService.handleClaimMoney(uid, user.tier, commission);
+    const commissionAvailable = await this.affiliatesService.getCommisionReferrerUserUid(uid, user.tier);
+    const claimedAmount = await this.affiliatesService.handleClaimMoney(uid, user.tier, commissionAvailable);
     await this.cacheManager.del(`affiliates-stats-${uid}`);
     return {
       claimedAmount,

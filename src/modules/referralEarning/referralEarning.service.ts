@@ -123,11 +123,13 @@ export class ReferralEarningService {
       .setParameter('credit', BalanceChangeTypeEnum.Credit)
       .groupBy('DATE(tx."createdAt")')
       .orderBy('"createAt"', 'ASC')
-      .getRawMany<{ createAt: string; amount: string }>();
-
-    return rawRows.map(row => ({
-      createAt: new Date(row.createAt),
-      amount: Number(row.amount),
-    }));
+      .getRawMany<{ createAt: Date; amount: string }>();
+    return rawRows.map(row => {
+      const date = new Date(row.createAt);
+      return {
+        createAt: date,
+        amount: Number(row.amount),
+      };
+    });
   }
 }

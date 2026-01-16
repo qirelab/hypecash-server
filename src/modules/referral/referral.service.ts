@@ -25,7 +25,7 @@ export class ReferralService {
   }
 
   async findAllByReferrerUserUid(referrerUserUid: string): Promise<Referral[] | undefined> {
-    return await this.referralRepository.find({ where: { referrerUserUid } });
+    return await this.referralRepository.find({ where: { referrerUserUid }, order: { createdAt: 'DESC' } });
   }
 
   async getCountReferredUsers(referrerUserUid: string): Promise<number> {

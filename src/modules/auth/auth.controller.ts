@@ -37,7 +37,6 @@ export class AuthController {
   public async login(@Res({ passthrough: true }) res: Response, @RealIP() ip: string) {
     return tsRestHandler(authContract.login, async ({ headers, body }) => {
       const accessToken = headers.authorization.replace('Bearer ', '');
-      console.log(accessToken);
       const { referral } = body;
       try {
         const { userInfo } = await this.authService.verifyAndUpsertUser(accessToken, ip, referral);

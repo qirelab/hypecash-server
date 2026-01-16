@@ -59,6 +59,18 @@ export const tierCommissionMap: Record<number, {
   10: { percent: 0.30, earningsRequirement: 100000000, earningsRequirement30d: 12000000 },
 };
 
+export const sevenDaysRewardsMap: Record<
+  number,
+  { reward: number; isGift: boolean }
+> = {
+  1: { reward: 30, isGift: false },
+  2: { reward: 50, isGift: false },
+  3: { reward: 100, isGift: false},
+  4: { reward: 200, isGift: false },
+  5: { reward: 400, isGift: false },
+  6: { reward: 800, isGift: false },
+  7: { reward: 150_000, isGift: true },
+};
 
 export const getTierInfo = (
   tier: number,

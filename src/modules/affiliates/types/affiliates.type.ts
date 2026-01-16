@@ -20,11 +20,21 @@ export class UserReferredInfoDto {
   @ApiProperty()
   email: string;
   @ApiProperty()
+  name: string;
+  @ApiProperty()
   avatarUrl: string;
   @ApiProperty()
   totalEarned: number;
   @ApiProperty()
+  commissionPaid: number;
+  @ApiProperty()
+  commissionPending: number;
+  @ApiProperty()
+  totalCommission: number;
+  @ApiProperty()
   countCompletedOffers: number;
+  @ApiProperty()
+  joinedAt: Date;
 }
 
 export class UserReferredDto {

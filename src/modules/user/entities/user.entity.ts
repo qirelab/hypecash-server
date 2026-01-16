@@ -3,6 +3,7 @@ import { Entity, Column, PrimaryGeneratedColumn, OneToMany } from 'typeorm';
 import { BalanceTransaction } from '@/modules/balanceTransaction/entities/balanceTransaction.entity';
 import { Cashout } from '@/modules/cashout/entities/cashout.entity';
 import { UserOffer } from '@/modules/userOffer/entities/userOffer.entity';
+import { GiftCard } from '@/modules/gift-card/entities/gift-card.entity';
 
 @Entity('users')
 export class User {
@@ -68,4 +69,8 @@ export class User {
   @OneToMany(() => UserOffer, (userOffer) => userOffer.user)
   @ApiProperty({ type: () => [UserOffer] })
   userOffers: UserOffer[];
+
+  @OneToMany(() => GiftCard, (giftCard) => giftCard.user)
+  @ApiProperty({ type: () => [GiftCard] })
+  giftCards: GiftCard[];
 }
