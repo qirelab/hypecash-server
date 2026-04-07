@@ -47,7 +47,7 @@ export class AuthController {
           httpOnly: true,
           secure: process.env.NODE_ENV === 'production',
           sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-          domain: process.env.NODE_ENV === 'production' ? '.f-suite.com' : undefined,
+          domain: process.env.NODE_ENV === 'production' ? '.hypecash.com' : undefined,
         });
 
         return {
